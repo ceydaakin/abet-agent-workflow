@@ -161,6 +161,7 @@ def test_symbols_do_not_hide_a_number(text: str) -> None:
 
 def test_both_ends_of_a_range_count() -> None:
     assert values("70-96.5%") == values("70–96.5%") == [70.0, 96.5]
+    assert values("70%–96.5%") == [70.0, 96.5]
 
 
 @pytest.mark.parametrize(
@@ -184,7 +185,9 @@ def test_a_number_joined_to_a_term_still_counts(text: str) -> None:
     assert any(not number.among({50.0}) for number in numbers_in(text))
 
 
-@pytest.mark.parametrize("text", ["in Fall 2026.", "2026 fall", "(2026-fall)", "Fall – 2026"])
+@pytest.mark.parametrize(
+    "text", ["in Fall 2026.", "2026 fall", "(2026-fall)", "Fall – 2026", "Fall–2026"]
+)
 def test_a_term_is_not_a_number(text: str) -> None:
     assert numbers_in(text) == []
 
