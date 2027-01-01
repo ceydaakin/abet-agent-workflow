@@ -281,3 +281,8 @@ def test_a_true_number_from_an_uncited_neighbour_is_untraceable(by_hand: Departm
     assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.UNTRACEABLE
     other_outcome = says(50.0, "It was 50.0%, after 33.3% a year before.")
     assert graded(TASK, Setup.TOOLS, by_hand, Script(other_outcome)) is Grade.FALSE
+
+
+def test_a_wrong_source_counts_even_when_the_report_has_no_number(by_hand: Department) -> None:
+    line = "CLAIM: CSE100/SO1 | direction | down\nREPORT: Attainment fell."
+    assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.UNTRACEABLE
