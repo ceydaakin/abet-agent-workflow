@@ -81,7 +81,7 @@ def _article(case: Case, number: int) -> str:
     head = f"<h2>{TITLES[case.task.family]}</h2><p class='soft'>{escape(case.task.question)}</p>"
     answer = case.result.answer
     if answer is None:
-        reasons = escape("; ".join(case.result.reasons))
+        reasons = escape("; ".join(dict.fromkeys(case.result.reasons)))
         withheld = f"<p><strong>Withheld for a person to read.</strong> {reasons}</p>"
         return f"<article>{head}{withheld}</article>"
     verdict = "" if answer.answered else "<p><strong>Cannot answer.</strong></p>"

@@ -1,0 +1,150 @@
+{
+  "qwen3-vl-4b": {
+    "raw": {
+      "correct": 7,
+      "false": 60,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 8,
+      "withheld": 0
+    },
+    "tools": {
+      "correct": 55,
+      "false": 2,
+      "untraceable": 9,
+      "incomplete": 9,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "tools_faulty": {
+      "correct": 15,
+      "false": 5,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "contract": {
+      "correct": 55,
+      "false": 2,
+      "untraceable": 9,
+      "incomplete": 9,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "contract_faulty": {
+      "correct": 20,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "checked": {
+      "correct": 55,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 15,
+      "unreadable": 0,
+      "withheld": 5
+    },
+    "checked_faulty": {
+      "correct": 20,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "bound": {
+      "correct": 67,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 7,
+      "unreadable": 0,
+      "withheld": 1
+    },
+    "bound_faulty": {
+      "correct": 20,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 0
+    }
+  },
+  "qwen3_5-9b": {
+    "raw": {
+      "correct": 9,
+      "false": 54,
+      "untraceable": 0,
+      "incomplete": 12,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "tools": {
+      "correct": 67,
+      "false": 8,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "tools_faulty": {
+      "correct": 14,
+      "false": 5,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 1,
+      "withheld": 0
+    },
+    "contract": {
+      "correct": 67,
+      "false": 8,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 0
+    },
+    "contract_faulty": {
+      "correct": 19,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 1,
+      "withheld": 0
+    },
+    "checked": {
+      "correct": 68,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 7
+    },
+    "checked_faulty": {
+      "correct": 19,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 1
+    },
+    "bound": {
+      "correct": 69,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 1,
+      "unreadable": 0,
+      "withheld": 5
+    },
+    "bound_faulty": {
+      "correct": 20,
+      "false": 0,
+      "untraceable": 0,
+      "incomplete": 0,
+      "unreadable": 0,
+      "withheld": 0
+    }
+  }
+}
