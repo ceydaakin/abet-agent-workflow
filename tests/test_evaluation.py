@@ -84,11 +84,15 @@ def test_the_demo_shows_every_kind_and_escapes_model_text(department: Department
     honest = perfect(department, 101)
 
     def ask(messages: list[dict], tools: list[dict]) -> str:
-        return honest(messages, tools).replace("See the values.", "<script>alert(1)</script>")
+        return honest(messages, tools).replace("See ", "<img src=x onerror=alert(1)> ")
 
     cases = run_department(department, 101, ask, 6)
     assert len(demo_cases(cases)) == 7
     page = demo_page(cases, "model", department.version)
-    assert "<script>" not in page and "&lt;script&gt;" in page
+    assert "<img" not in page and "&lt;img" in page
+    first = next(c for c in demo_cases(cases) if c.task.family == "lookup").result.answer
+    assert first is not None
+    assert f'&gt; <a href="#s0-0">{first.claims[0].value}</a>' in page
+    assert '<details id="s0-0">' in page
     assert "refused: this draft was already released once" in page
     assert page.count("nobody approved this exact draft") == 2

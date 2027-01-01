@@ -5,7 +5,7 @@ from html import escape
 from abet_agent.agents.parse import shown
 from abet_agent.agents.runner import Setup
 from abet_agent.demo.trail import play
-from abet_agent.domain import Claim
+from abet_agent.domain import Answer, Claim
 from abet_agent.evaluation.experiment import Case
 from abet_agent.evaluation.grading import Grade
 from abet_agent.workflows.drafts import Kind, drafts_from
@@ -23,6 +23,7 @@ margin:20px 0}blockquote{margin:12px 0;font-size:18px}
 details{border-top:1px solid var(--line);padding:8px 0}
 summary{cursor:pointer}summary b{color:var(--mark);font-variant-numeric:tabular-nums}
 summary:focus-visible{outline:2px solid var(--mark)}table{border-collapse:collapse;width:100%}
+a{color:var(--mark);font-variant-numeric:tabular-nums}details:target{outline:2px solid var(--mark)}
 td,th{text-align:left;padding:6px 8px 6px 0;border-top:1px solid var(--line);vertical-align:top}
 """
 TITLES = {
@@ -38,10 +39,10 @@ TITLES = {
 
 def demo_cases(cases: list[Case]) -> list[Case]:
     """The first task of every kind in the first department: picked by order, never by result."""
-    checked = [case for case in cases if case.setup is Setup.CHECKED]
-    first = checked[0].task.department
+    shown_setup = [case for case in cases if case.setup is Setup.BOUND]
+    first = shown_setup[0].task.department
     chosen: dict[str, Case] = {}
-    for case in checked:
+    for case in shown_setup:
         if case.task.department == first:
             chosen.setdefault(case.task.family, case)
     return list(chosen.values())
@@ -49,7 +50,7 @@ def demo_cases(cases: list[Case]) -> list[Case]:
 
 def demo_page(cases: list[Case], model: str, data_version: str) -> str:
     picked = demo_cases(cases)
-    articles = "".join(_article(case) for case in picked)
+    articles = "".join(_article(case, i) for i, case in enumerate(picked))
     answered = next(c for c in picked if c.grade is Grade.CORRECT and c.task.expected)
     assert answered.result.answer is not None
     targets = {Kind.EMAIL: "department-chair@example.edu"}
@@ -62,17 +63,20 @@ def demo_page(cases: list[Case], model: str, data_version: str) -> str:
 <title>Course assessment agent</title><style>{STYLE}</style><main>
 <h1>Every number opens its source</h1>
 <p class="soft">Stored answers of {escape(model)} about a synthetic department. The model wrote the
-sentences; code calculated the values and compared them before anything was shown. The first task of
-each kind is shown, whatever its result.</p>
+sentences and named a source for every value; code calculated the values and put them in. The first
+task of each kind is shown, whatever its result.</p>
 {articles}
 <article><h2>From draft to outbox</h2><p class="soft">An email draft made from
 "{escape(answered.task.question)}" goes through the approval gate. Nothing is ever sent.</p>
 <table><tr><th>Attempt</th><th>Gate</th></tr>{trail}</table></article>
-</main></html>
+</main><script>
+addEventListener("hashchange",()=>{{const d=document.querySelector(location.hash||"#none");
+if(d)d.open=true}})
+</script></html>
 """
 
 
-def _article(case: Case) -> str:
+def _article(case: Case, number: int) -> str:
     head = f"<h2>{TITLES[case.task.family]}</h2><p class='soft'>{escape(case.task.question)}</p>"
     answer = case.result.answer
     if answer is None:
@@ -80,18 +84,33 @@ def _article(case: Case) -> str:
         withheld = f"<p><strong>Withheld for a person to read.</strong> {reasons}</p>"
         return f"<article>{head}{withheld}</article>"
     verdict = "" if answer.answered else "<p><strong>Cannot answer.</strong></p>"
-    sources = "".join(_source(claim, case) for claim in answer.claims)
-    report = f"<blockquote>{escape(answer.report)}</blockquote>"
+    sources = "".join(
+        _source(claim, case, f"s{number}-{i}") for i, claim in enumerate(answer.claims)
+    )
+    report = f"<blockquote>{_linked(answer, number)}</blockquote>"
     return f"<article>{head}{verdict}{report}{sources}</article>"
 
 
-def _source(claim: Claim, case: Case) -> str:
+def _linked(answer: Answer, number: int) -> str:
+    """Every value that code put into the sentence links to its source."""
+    if not answer.between:
+        return escape(answer.report)
+    links = [
+        f'<a href="#s{number}-{i}">{escape(shown(claim.value))}</a>'
+        for i, claim in enumerate(answer.claims)
+    ]
+    texts = map(escape, answer.between)
+    return "".join(text + link for text, link in zip(texts, [*links, ""], strict=True))
+
+
+def _source(claim: Claim, case: Case, anchor: str) -> str:
     record = (case.result.seen or {}).get(claim.source, {})
     rows = "".join(
         f"<tr><td>{escape(name)}</td><td>{escape(shown(value))}</td></tr>"
         for name, value in record.items()
     )
     return (
-        f"<details><summary><b>{escape(shown(claim.value))}</b> {escape(claim.field)} from "
-        f"{escape(claim.source)}</summary><table>{rows}</table></details>"
+        f'<details id="{anchor}"><summary><b>{escape(shown(claim.value))}</b> '
+        f"{escape(claim.field)} from {escape(claim.source)}</summary>"
+        f"<table>{rows}</table></details>"
     )

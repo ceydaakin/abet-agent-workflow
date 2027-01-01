@@ -79,7 +79,7 @@ def bound_answer(reply: str, seen: Records) -> Answer:
     if not found or not report.strip():
         raise ValueError("the REPORT: line is missing")
     first, *parts = report.strip().split("[")
-    text, claims = [first], []
+    between, claims = [first], []
     for part in parts:
         reference, closed, rest = part.partition("]")
         source, _, name = reference.strip().partition(" ")
@@ -87,10 +87,12 @@ def bound_answer(reply: str, seen: Records) -> Answer:
         if not closed or value is None:
             raise ValueError(f"[{reference}] is not a value that a tool returned")
         claims.append(Claim(source, name.strip(), value))
-        text += [shown(value), rest]
+        between.append(rest)
     if not claims:
         raise ValueError("the report refers to no value; write [source field] for every number")
-    return Answer(True, tuple(claims), "".join(text))
+    values = [*(shown(claim.value) for claim in claims), ""]
+    text = "".join(a + b for a, b in zip(between, values, strict=True))
+    return Answer(True, tuple(claims), text, tuple(between))
 
 
 def shown(value: Value) -> str:

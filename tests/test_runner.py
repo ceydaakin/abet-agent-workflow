@@ -3,10 +3,10 @@ from typing import Any
 
 import pytest
 
-from abet_agent.agents.check import problems
+from abet_agent.agents.check import problems, unsupported_numbers
 from abet_agent.agents.runner import Setup, run_task
 from abet_agent.agents.tools import FAULTS, Toolbox, enforce_contract
-from abet_agent.domain import Answer, Claim, Department, Task
+from abet_agent.domain import Answer, Claim, Department, Records, Task
 from abet_agent.evaluation.grading import Grade, grade
 from abet_agent.ingestion.calculator import all_records
 
@@ -242,3 +242,9 @@ def test_a_swapped_sentence_passes_the_check_but_cannot_be_written_bound(
     result = run_task(task, Setup.BOUND, by_hand, Script(calls, bound).ask, 6)
     assert result.answer is not None
     assert result.answer.report == "It was 66.7% in 2025-fall and 50.0% in 2026-fall."
+
+
+def test_the_report_may_only_state_numbers_of_records_it_cites() -> None:
+    seen: Records = {"a": {"attainment_pct": 50.0, "met_target": True}, "b": {"change_points": 9.0}}
+    answer = Answer(True, (Claim("a", "met_target", True),), "50.0, then 9.0 and 1")
+    assert unsupported_numbers(answer, seen, ()) == [9.0, 1.0]

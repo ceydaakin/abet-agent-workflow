@@ -69,6 +69,8 @@ class Answer:
     answered: bool
     claims: tuple[Claim, ...]
     report: str
+    between: tuple[str, ...] = ()
+    """When code wrote the values: the model's own text before, between and after them."""
 
 
 @dataclass(frozen=True)

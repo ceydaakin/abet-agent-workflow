@@ -82,7 +82,7 @@ def compare(config: Config, args: argparse.Namespace) -> None:
 
 def draft(config: Config, args: argparse.Namespace) -> None:
     cases = stored_cases(config, args.run, DEMO_MODEL)
-    found = [c for c in cases if c.task.id == args.task and c.setup is Setup.CHECKED]
+    found = [c for c in cases if c.task.id == args.task and c.setup is Setup.BOUND]
     if not found or found[0].result.answer is None:
         raise SystemExit(f"{args.task} has no checked answer")
     for item in drafts_from(found[0].result.answer, TARGETS, config.data.version):

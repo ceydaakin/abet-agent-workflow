@@ -96,6 +96,7 @@ def test_references_become_values() -> None:
     reply = "REPORT: It was [a/b/c attainment_pct]%. Target met: [a/b/c met_target]."
     answer = bound_answer(reply, SEEN)
     assert answer.report == "It was 64.3%. Target met: no."
+    assert answer.between == ("It was ", "%. Target met: ", ".")
     assert answer.claims == (
         Claim("a/b/c", "attainment_pct", 64.3),
         Claim("a/b/c", "met_target", False),
