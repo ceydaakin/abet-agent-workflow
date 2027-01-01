@@ -8,9 +8,12 @@ from test_evaluation import perfect
 
 from abet_agent import cli
 from abet_agent.agents.model import ReplyStore
+from abet_agent.agents.runner import Result, Setup
 from abet_agent.config import load_config
 from abet_agent.data.store import read_department
-from abet_agent.evaluation.experiment import run_department
+from abet_agent.domain import Answer, Task
+from abet_agent.evaluation.experiment import Case, run_department
+from abet_agent.evaluation.grading import Grade
 
 CONFIG = Path(__file__).parents[1] / "configs" / "default.toml"
 
@@ -116,3 +119,16 @@ def test_data_of_another_version_is_refused(study: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(sys, "argv", ["abet-agent", "--config", str(newer), "evaluate"])
     with pytest.raises(SystemExit, match="holds data v2026.2"):
         cli.main()
+
+
+def test_an_unchecked_answer_never_becomes_a_draft(
+    study: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the last setup may feed a draft, even when a weaker one has an answer."""
+    task = Task("test-1/lookup-0", "test-1", "lookup", "?")
+    unchecked = Case(task, Setup.TOOLS, Result(Answer(True, (), "It was 96.5%.")), Grade.FALSE)
+    stopped = Case(task, Setup.BOUND, Result(None, withheld=True), Grade.WITHHELD)
+    monkeypatch.setattr(cli, "stored_cases", lambda config, run, model: [unchecked, stopped])
+    with pytest.raises(SystemExit, match="no answer that could become a draft"):
+        run(monkeypatch, "draft", "test-1/lookup-0")
+    assert draft_ids(study) == []

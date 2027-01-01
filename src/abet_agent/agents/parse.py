@@ -52,8 +52,8 @@ def final_answer(reply: str) -> Answer:
     CLAIM: CSE210/2026-fall/SO2 | attainment_pct | 64.3
     REPORT: one or two sentences, up to the end of the reply
 
-    Without the word REPORT, everything that is not a claim is the report.
-    or CANNOT_ANSWER followed by the reason.
+    or CANNOT_ANSWER followed by the reason. Without the word REPORT, everything that is not a claim
+    is the report.
     """
     refusal = _refusal(reply)
     if refusal:
@@ -165,7 +165,8 @@ def numbers_in(text: str) -> list[Number]:
 def _is_name(piece: str) -> bool:
     """CSE210 and SO2, or the version v2026.2."""
     if piece[0] == "v":
-        return piece[1:].replace(".", "").isdecimal()
+        year, _, number = piece[1:].partition(".")
+        return len(year) == 4 and year.isdecimal() and number.isdecimal()
     return piece[0].isalpha() and piece.isalnum() and piece.isupper()
 
 

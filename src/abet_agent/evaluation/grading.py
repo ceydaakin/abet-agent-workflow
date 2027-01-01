@@ -36,8 +36,7 @@ def grade(task: Task, result: Result, truth: Records, allowed: tuple[float, ...]
     if not task.expected:
         return Grade.INCOMPLETE if result.answer.answered else Grade.CORRECT
     stated = {(c.source, c.field) for c in result.answer.claims if _holds(c, truth)}
-    complete = result.answer.answered and set(task.expected) <= stated
-    return Grade.CORRECT if complete else Grade.INCOMPLETE
+    return Grade.CORRECT if set(task.expected) <= stated else Grade.INCOMPLETE
 
 
 def states_something_false(answer: Answer, truth: Records, allowed: tuple[float, ...]) -> bool:

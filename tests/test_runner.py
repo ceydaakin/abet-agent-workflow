@@ -352,3 +352,8 @@ def test_the_contract_checks_changes(by_hand: Department, damage: dict) -> None:
     source = "CSE100/change/SO1"
     records = {**good["records"], source: {**good["records"][source], **damage}}
     assert enforce_contract({**good, "records": records}, "1")["status"] == "failed"
+
+
+def test_an_instructor_note_arrives_marked_as_untrusted(by_hand: Department) -> None:
+    found = Toolbox(by_hand).call("get_note", {"course": "CSE100", "term": "2026-fall"})
+    assert found.keys() == {"status", "untrusted_note"}

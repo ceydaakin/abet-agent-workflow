@@ -193,3 +193,12 @@ def test_a_crash_while_writing_loses_the_file_but_never_doubles_it(tmp_path: Pat
     (tmp_path / "outbox").unlink()
     with pytest.raises(Refused, match="already released"):
         door.release(DRAFT)
+
+
+def test_a_changed_link_between_lines_is_noticed(tmp_path: Path) -> None:
+    approved(tmp_path)
+    path = tmp_path / "ledger.jsonl"
+    first, second = map(json.loads, path.read_text().splitlines())
+    path.write_text(f"{json.dumps(first)}\n{json.dumps({**second, 'previous': '0' * 64})}\n")
+    with pytest.raises(ValueError, match="changed at entry 2"):
+        Ledger(path).entries()

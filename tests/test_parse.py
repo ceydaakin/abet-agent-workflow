@@ -163,7 +163,9 @@ def test_both_ends_of_a_range_count() -> None:
     assert values("70-96.5%") == values("70–96.5%") == [70.0, 96.5]
 
 
-@pytest.mark.parametrize("text", ["64,3%", "1.2.3", "approx.96.5%", "x96.5", "so2", "2026-27a"])
+@pytest.mark.parametrize(
+    "text", ["64,3%", "1.2.3", "approx.96.5%", "x96.5", "v96.5", "so2", "2026-27a"]
+)
 def test_numbers_that_cannot_be_read_match_nothing(text: str) -> None:
     assert any(not number.among({64.3, 96.5, 2.0, 2026.0}) for number in numbers_in(text))
 
