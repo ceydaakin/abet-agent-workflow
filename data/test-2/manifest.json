@@ -1,0 +1,9 @@
+{
+  "version": "2026.2",
+  "synthetic": true,
+  "seed": 22,
+  "sha256": {
+    "department.json": "ea656ce853cae99ea16cdb7f3ce943105e7958267d6b754576073940d108e721",
+    "scores.csv": "3fa0928725019d234b7476c000ed5499447c81c12f2408d1b7bbbdbc3c719088"
+  }
+}

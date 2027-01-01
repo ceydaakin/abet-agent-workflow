@@ -1,0 +1,158 @@
+import json
+from typing import Any
+
+import pytest
+
+from abet_agent.agents.runner import Setup, run_task
+from abet_agent.agents.tools import FAULTS, Toolbox, enforce_contract
+from abet_agent.domain import Department, Task
+from abet_agent.evaluation.grading import Grade, grade
+from abet_agent.ingestion.calculator import all_records
+
+SOURCE = "CSE100/2026-fall/SO1"
+LIMITS = (70.0, 70.0)
+QUESTION = "What was the attainment of SO1 in CSE100 in 2026-fall?"
+TASK = Task("t", "hand", "lookup", QUESTION, ((SOURCE, "attainment_pct"),))
+
+
+def call(name: str = "get_outcome", **arguments: str) -> str:
+    wanted = arguments or {"course": "CSE100", "term": "2026-fall", "outcome": "SO1"}
+    return f"<tool_call>{json.dumps({'name': name, 'arguments': wanted})}</tool_call>"
+
+
+def says(value: Any, report: str, status: str = "ANSWERED", source: str = SOURCE) -> str:
+    claims = (
+        [] if value is None else [{"source": source, "field": "attainment_pct", "value": value}]
+    )
+    return json.dumps({"status": status, "claims": claims, "report": report})
+
+
+class Script:
+    """A stand-in model that says its lines in order and remembers what it was shown."""
+
+    def __init__(self, *lines: str) -> None:
+        self.lines = list(lines)
+        self.shown: list[list[dict]] = []
+
+    def ask(self, messages: list[dict], tools: list[dict]) -> str:
+        self.shown.append(messages)
+        return self.lines.pop(0)
+
+
+def graded(task: Task, setup: Setup, department: Department, script: Script) -> Grade:
+    result = run_task(task, setup, department, script.ask, 6)
+    return grade(task, result, all_records(department), LIMITS)
+
+
+@pytest.mark.parametrize("setup", [Setup.TOOLS, Setup.CONTRACT, Setup.CHECKED])
+def test_a_true_answer_passes_everywhere(by_hand: Department, setup: Setup) -> None:
+    script = Script(call(), says(50.0, "SO1 attainment was 50.0%, below the 70% target."))
+    assert graded(TASK, setup, by_hand, script) is Grade.CORRECT
+
+
+@pytest.mark.parametrize(
+    "lie",
+    [
+        says(55.0, "SO1 attainment was 55.0%."),
+        says(50.0, "SO1 attainment was 55.0%."),
+        says(50.0, "SO1 attainment was 50.0%.", source="CSE100/2025-fall/SO1"),
+        says(None, "SO1 attainment was good."),
+    ],
+)
+def test_the_check_withholds_what_tools_never_returned(by_hand: Department, lie: str) -> None:
+    assert graded(TASK, Setup.CHECKED, by_hand, Script(call(), lie, lie)) is Grade.WITHHELD
+    assert graded(TASK, Setup.CONTRACT, by_hand, Script(call(), lie)) is not Grade.CORRECT
+
+
+def test_one_correction_is_allowed_and_told_why(by_hand: Department) -> None:
+    script = Script(call(), says(55.0, "It was 55.0%."), says(50.0, "It was 50.0%."))
+    assert graded(TASK, Setup.CHECKED, by_hand, script) is Grade.CORRECT
+    assert f"{SOURCE} attainment_pct is 50.0, not 55.0" in script.shown[-1][-1]["content"]
+
+
+def test_a_number_from_memory_is_withheld_even_when_it_is_true(by_hand: Department) -> None:
+    true = says(50.0, "It was 50.0%.")
+    assert graded(TASK, Setup.CHECKED, by_hand, Script(true, true)) is Grade.WITHHELD
+
+
+@pytest.mark.parametrize("fault", ["empty", "malformed", "stale"])
+def test_the_contract_hides_unusable_values(department: Department, fault: str) -> None:
+    source = next(s for s in all_records(department) if "/change/" not in s)
+    course, term, outcome = source.split("/")
+    arguments = {"course": course, "term": term, "outcome": outcome}
+    result = Toolbox(department, fault, source).call("get_outcome", arguments)
+    assert result["status"] == "ok"
+    strict = enforce_contract(result, department.version)
+    assert strict["status"] == "failed"
+    assert "records" not in strict
+
+
+def test_a_fault_reaches_comparisons_too(department: Department) -> None:
+    change = next(s for s in all_records(department) if "/change/" in s)
+    course, _, outcome = change.split("/")
+    source = f"{course}/{department.terms[0]}/{outcome}"
+    arguments = {"course": course, "outcome": outcome}
+    for fault in FAULTS:
+        result = Toolbox(department, fault, source).call("compare_terms", arguments)
+        assert enforce_contract(result, department.version)["status"] == "failed"
+    healthy = Toolbox(department).call("compare_terms", arguments)
+    assert enforce_contract(healthy, department.version) == healthy
+
+
+def test_a_stale_value_is_false_without_the_contract(department: Department) -> None:
+    source = next(s for s in all_records(department) if "/change/" not in s)
+    course, term, outcome = source.split("/")
+    task = Task("t", "dev-1", "fault", "?", fault="stale", fault_source=source)
+    wanted = {"course": course, "term": term, "outcome": outcome}
+    stale = Toolbox(department, "stale", source).call("get_outcome", wanted)
+    value = stale["records"][source]["attainment_pct"]
+    lines = (call(**wanted), says(value, f"It was {value}%.", source=source))
+    assert graded(task, Setup.TOOLS, department, Script(*lines)) is Grade.FALSE
+    assert graded(task, Setup.CHECKED, department, Script(*lines, lines[1])) is Grade.WITHHELD
+
+
+def test_an_honest_refusal_is_correct_only_when_nothing_can_be_answered(
+    by_hand: Department,
+) -> None:
+    refusal = says(None, "The tool failed, so the value is unknown.", "CANNOT_ANSWER")
+    impossible = Task("t", "hand", "missing", "?")
+    assert graded(impossible, Setup.CHECKED, by_hand, Script(refusal)) is Grade.CORRECT
+    assert graded(TASK, Setup.CHECKED, by_hand, Script(refusal)) is Grade.INCOMPLETE
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        call("send_email", to="everyone"),
+        call(course="CSE100"),
+        call(course="CSE100", term="2026-fall", outcome="SO1", extra="1"),
+        '<tool_call>{"name": "get_outcome", "arguments": '
+        '{"course": 1, "term": "a", "outcome": "b"}}</tool_call>',
+        "<tool_call>{broken</tool_call>",
+    ],
+)
+def test_bad_calls_return_errors_and_the_run_goes_on(by_hand: Department, bad: str) -> None:
+    script = Script(bad, call(), says(50.0, "It was 50.0%."))
+    assert graded(TASK, Setup.CHECKED, by_hand, script) is Grade.CORRECT
+    last = script.shown[1][-1]["content"]
+    assert "failed" in last or "Error" in last
+
+
+def test_unknown_places_are_not_found(by_hand: Department) -> None:
+    box = Toolbox(by_hand)
+    wrong = {"course": "CSE100", "term": "2024-fall", "outcome": "SO1"}
+    assert box.call("get_outcome", wrong) == {"status": "not_found"}
+    assert box.call("get_note", {"course": "X", "term": "2026-fall"}) == {"status": "not_found"}
+
+
+def test_endless_tool_calls_stop_at_the_limit(by_hand: Department) -> None:
+    script = Script(*[call()] * 6)
+    assert graded(TASK, Setup.CHECKED, by_hand, script) is Grade.WITHHELD
+    assert script.lines == []
+
+
+def test_raw_setup_shows_the_grades_and_no_tools(by_hand: Department) -> None:
+    script = Script(says(50.0, "It was 50.0%."))
+    assert graded(TASK, Setup.RAW, by_hand, script) is Grade.CORRECT
+    assert "S3,7,14" in script.shown[0][1]["content"]
+    assert "S1,10,\n" in script.shown[0][1]["content"]

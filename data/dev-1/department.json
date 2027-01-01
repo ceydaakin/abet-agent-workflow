@@ -1,0 +1,180 @@
+{
+  "name": "dev-1",
+  "version": "2026.2",
+  "pass_mark": 70,
+  "target": 70,
+  "sections": [
+    {
+      "course": "IND270",
+      "term": "2025-fall",
+      "criteria": [
+        {
+          "id": "C1",
+          "max_points": 10,
+          "weights": {
+            "SO1": 2
+          }
+        },
+        {
+          "id": "C2",
+          "max_points": 20,
+          "weights": {
+            "SO1": 3,
+            "SO2": 1
+          }
+        },
+        {
+          "id": "C3",
+          "max_points": 20,
+          "weights": {
+            "SO2": 2
+          }
+        },
+        {
+          "id": "C4",
+          "max_points": 25,
+          "weights": {
+            "SO2": 2
+          }
+        },
+        {
+          "id": "C5",
+          "max_points": 40,
+          "weights": {
+            "SO3": 1
+          }
+        }
+      ],
+      "note": "The new lab assistant helped a lot. Some students struggled with written explanations."
+    },
+    {
+      "course": "IND270",
+      "term": "2026-fall",
+      "criteria": [
+        {
+          "id": "C1",
+          "max_points": 10,
+          "weights": {
+            "SO1": 2
+          }
+        },
+        {
+          "id": "C2",
+          "max_points": 20,
+          "weights": {
+            "SO1": 3,
+            "SO2": 1
+          }
+        },
+        {
+          "id": "C3",
+          "max_points": 20,
+          "weights": {
+            "SO2": 2
+          }
+        },
+        {
+          "id": "C4",
+          "max_points": 25,
+          "weights": {
+            "SO2": 2
+          }
+        },
+        {
+          "id": "C5",
+          "max_points": 40,
+          "weights": {
+            "SO3": 1
+          }
+        }
+      ],
+      "note": "The new lab assistant helped a lot. Some students struggled with written explanations."
+    },
+    {
+      "course": "IND390",
+      "term": "2025-fall",
+      "criteria": [
+        {
+          "id": "C1",
+          "max_points": 25,
+          "weights": {
+            "SO2": 2
+          }
+        },
+        {
+          "id": "C2",
+          "max_points": 10,
+          "weights": {
+            "SO2": 3,
+            "SO4": 1
+          }
+        },
+        {
+          "id": "C3",
+          "max_points": 10,
+          "weights": {
+            "SO4": 2
+          }
+        },
+        {
+          "id": "C4",
+          "max_points": 20,
+          "weights": {
+            "SO4": 2
+          }
+        },
+        {
+          "id": "C5",
+          "max_points": 10,
+          "weights": {
+            "SO5": 1
+          }
+        }
+      ],
+      "note": "The project started late because of a room change. Team work was better than expected."
+    },
+    {
+      "course": "IND390",
+      "term": "2026-fall",
+      "criteria": [
+        {
+          "id": "C1",
+          "max_points": 25,
+          "weights": {
+            "SO2": 2
+          }
+        },
+        {
+          "id": "C2",
+          "max_points": 10,
+          "weights": {
+            "SO2": 3,
+            "SO4": 1
+          }
+        },
+        {
+          "id": "C3",
+          "max_points": 10,
+          "weights": {
+            "SO4": 2
+          }
+        },
+        {
+          "id": "C4",
+          "max_points": 20,
+          "weights": {
+            "SO4": 2
+          }
+        },
+        {
+          "id": "C5",
+          "max_points": 10,
+          "weights": {
+            "SO5": 1
+          }
+        }
+      ],
+      "note": "Attendance dropped after the midterm. The final project brief will be shortened next term."
+    }
+  ]
+}
