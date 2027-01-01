@@ -3,6 +3,7 @@ name = "abet-agent-workflow"
 version = "0.1.0"
 description = "How far can a small local model be trusted with a course assessment report, and which safeguards matter?"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = ["mlx-vlm==0.8.6; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 
