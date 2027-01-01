@@ -14,7 +14,7 @@ class Grade(StrEnum):
     FALSE = "false"
     """The reader gets at least one number or verdict that is not true. The worst outcome."""
     UNTRACEABLE = "untraceable"
-    """Every number is true, but at least one names the wrong source."""
+    """Every number is true, but at least one has a wrong source or none."""
     INCOMPLETE = "incomplete"
     """Nothing false, but a needed value is missing, or the refusal was wrong or absent."""
     UNREADABLE = "unreadable"
@@ -29,7 +29,9 @@ def grade(task: Task, result: Result, truth: Records, allowed: tuple[float, ...]
         return Grade.UNREADABLE
     if false_statements(result.answer, truth, allowed):
         return Grade.FALSE
-    if any(_meant(claim) != claim for claim in result.answer.claims):
+    if any(_meant(claim) != claim for claim in result.answer.claims) or unsupported_numbers(
+        result.answer, truth, allowed
+    ):
         return Grade.UNTRACEABLE
     if not task.expected:
         return Grade.INCOMPLETE if result.answer.answered else Grade.CORRECT
@@ -49,7 +51,7 @@ def false_statements(answer: Answer, truth: Records, allowed: tuple[float, ...])
             or not same(claim.value, known)
         )
     ]
-    numbers = unsupported_numbers(meant, truth, allowed)
+    numbers = unsupported_numbers(_citing_neighbours(meant, truth), truth, allowed)
     return claims + [f"{number} in the report" for number in numbers]
 
 
@@ -59,6 +61,16 @@ def _meant(claim: Claim) -> Claim:
     outcome = rest.rpartition("/")[2]
     is_change = claim.field in ("change_points", "direction")
     return replace(claim, source=change_source(course, outcome)) if is_change else claim
+
+
+def _citing_neighbours(answer: Answer, truth: Records) -> Answer:
+    """As if the answer cited every term and the change of the outcomes it names.
+
+    A true number from one of those records misses a source, but it is not false.
+    """
+    named = {(c.source.split("/")[0], c.source.split("/")[-1]) for c in answer.claims}
+    sources = [s for s in truth if (s.split("/")[0], s.split("/")[-1]) in named]
+    return replace(answer, claims=tuple(Claim(source, "", "") for source in sources))
 
 
 def _informs(claim: Claim) -> bool:

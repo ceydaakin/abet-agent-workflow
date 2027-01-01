@@ -52,6 +52,7 @@ def final_answer(reply: str) -> Answer:
     CLAIM: CSE210/2026-fall/SO2 | attainment_pct | 64.3
     REPORT: one or two sentences, up to the end of the reply
 
+    Without the word REPORT, everything that is not a claim is the report.
     or CANNOT_ANSWER followed by the reason.
     """
     refusal = _refusal(reply)
@@ -59,8 +60,10 @@ def final_answer(reply: str) -> Answer:
         return refusal
     head, found, report = reply.partition("REPORT:")
     lines = [line.strip() for line in head.splitlines()]
+    if not found:
+        report = "\n".join(line for line in lines if not line.startswith("CLAIM:"))
     claims = tuple(_claim(line) for line in lines if line.startswith("CLAIM:"))
-    if not found or not report.strip():
+    if not report.strip():
         raise ValueError("the REPORT: line is missing")
     if not claims:
         raise ValueError("an answer needs at least one CLAIM: line")
@@ -75,10 +78,8 @@ def bound_answer(reply: str, seen: Records) -> Answer:
     refusal = _refusal(reply)
     if refusal:
         return refusal
-    _, found, report = reply.partition("REPORT:")
-    if not found or not report.strip():
-        raise ValueError("the REPORT: line is missing")
-    first, *parts = report.strip().split("[")
+    before, found, after = reply.partition("REPORT:")
+    first, *parts = (after if found else before).strip().split("[")
     between, claims = [first], []
     for part in parts:
         reference, closed, rest = part.partition("]")

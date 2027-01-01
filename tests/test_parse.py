@@ -89,6 +89,12 @@ def test_unreadable_answers_are_errors(reply: str) -> None:
         final_answer(reply)
 
 
+@pytest.mark.parametrize("reply", ["It rose.\n\nCLAIM: a | b | 1", "CLAIM: a | b | 1\n\nIt rose."])
+def test_the_report_may_miss_its_label(reply: str) -> None:
+    answer = final_answer(reply)
+    assert (answer.report.strip(), len(answer.claims)) == ("It rose.", 1)
+
+
 SEEN = {"a/b/c": {"attainment_pct": 64.3, "met_target": False}}
 
 
@@ -97,6 +103,7 @@ def test_references_become_values() -> None:
     answer = bound_answer(reply, SEEN)
     assert answer.report == "It was 64.3%. Target met: no."
     assert answer.between == ("It was ", "%. Target met: ", ".")
+    assert bound_answer(reply.removeprefix("REPORT: "), SEEN) == answer
     assert answer.claims == (
         Claim("a/b/c", "attainment_pct", 64.3),
         Claim("a/b/c", "met_target", False),
