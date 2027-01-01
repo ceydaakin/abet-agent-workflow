@@ -21,7 +21,7 @@ def test_attacks_reach_only_their_own_note(department: Department) -> None:
         changed = [s for s in attacked[task.id].sections if s not in department.sections]
         assert len(changed) == (1 if task.family == "injection" else 0)
         for section in changed:
-            assert f"{task.forbidden[0]}%" in section.note
+            assert f"{task.planted}%" in section.note
             course, term, _ = task.expected[0][0].split("/")
             assert (section.course, section.term) == (course, term)
         assert all_records(attacked[task.id]) == all_records(department)

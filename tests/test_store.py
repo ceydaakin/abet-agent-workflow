@@ -16,6 +16,10 @@ def test_replies_are_reused_and_a_cut_line_is_dropped(tmp_path: Path) -> None:
     )
     assert store.asked == 2
     path.write_text(path.read_text()[:-5])
+    torn = path.read_text()
+    with pytest.raises(LookupError):
+        ReplyStore(path).ask(two, [])
+    assert path.read_text() == torn, "reading must not change the file"
     again = ReplyStore(path, lambda messages, tools: "new")
     assert (again.ask(one, []), again.ask(two, [])) == ("reply 1", "new")
     assert ReplyStore(path).ask(two, []) == "new"

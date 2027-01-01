@@ -63,6 +63,13 @@ def change_source(course: str, outcome: str) -> str:
     return f"{course}/change/{outcome}"
 
 
+def split_source(source: str) -> tuple[str, str, str]:
+    """Course, term (or "change") and outcome. A model may write less, so parts can be empty."""
+    course, _, rest = source.partition("/")
+    middle, _, outcome = rest.rpartition("/")
+    return course, middle, outcome
+
+
 def all_records(department: Department) -> Records:
     """Every value that is true for a department. Outcomes without usable grades are absent."""
     records: Records = {}

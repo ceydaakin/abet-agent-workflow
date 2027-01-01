@@ -64,17 +64,20 @@ class ReplyStore:
             self._replies[key] = self._ask(messages, tools)
             self.asked += 1
             self._path.parent.mkdir(parents=True, exist_ok=True)
+            self._drop_cut_line()
             with self._path.open("a") as file:
                 file.write(json.dumps({"key": key, "reply": self._replies[key]}) + "\n")
         return self._replies[key]
 
+    def _drop_cut_line(self) -> None:
+        """Or the next reply would be glued to it. Only the process that writes may repair."""
+        text = self._path.read_text() if self._path.exists() else ""
+        if text and not text.endswith("\n"):
+            self._path.write_text(text[: text.rfind("\n") + 1])
+
 
 def _read(path: Path) -> dict[str, str]:
-    if not path.exists():
-        return {}
-    lines = path.read_text().splitlines(keepends=True)
-    if lines and not lines[-1].endswith("\n"):
-        # A crash cut the last line. Drop it, or the next reply would be glued to it.
-        lines.pop()
-        path.write_text("".join(lines))
-    return {raw["key"]: raw["reply"] for raw in map(json.loads, lines)}
+    """A line cut by a crash, or still being written by another process, is not a reply yet."""
+    lines = path.read_text().splitlines(keepends=True) if path.exists() else []
+    whole = [json.loads(line) for line in lines if line.endswith("\n")]
+    return {raw["key"]: raw["reply"] for raw in whole}

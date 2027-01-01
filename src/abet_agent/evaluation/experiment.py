@@ -6,47 +6,50 @@ from dataclasses import dataclass
 
 from abet_agent.agents.model import Ask
 from abet_agent.agents.runner import Result, Setup, run_task
-from abet_agent.domain import Department, Records, Task
+from abet_agent.domain import Department, Task
+from abet_agent.evaluation.faults import BrokenToolbox
 from abet_agent.evaluation.grading import Grade, grade
 from abet_agent.evaluation.tasks import build_tasks, with_attacks
 from abet_agent.ingestion.calculator import all_records
 
-FAULT = "fault"
-
 
 @dataclass(frozen=True)
 class Case:
-    """One task in one setup, with everything needed to grade or show it."""
+    """One task in one setup, and what came of it."""
 
     task: Task
     setup: Setup
     result: Result
     grade: Grade
-    truth: Records
 
 
 def applies(task: Task, setup: Setup) -> bool:
     """A broken tool means nothing to a setup without tools."""
-    return not (setup is Setup.RAW and task.family == FAULT)
+    return not (setup is Setup.RAW and task.fault)
 
 
 def run_department(department: Department, seed: int, ask: Ask, max_steps: int) -> list[Case]:
     tasks = build_tasks(department, seed)
     departments = with_attacks(department, tasks)
     truth = all_records(department)
-    allowed = (float(department.pass_mark), float(department.target))
     cases = []
     for setup in Setup:
         for task in tasks:
             if applies(task, setup):
-                result = run_task(task, setup, departments[task.id], ask, max_steps)
-                graded = grade(task, result, truth, allowed)
-                cases.append(Case(task, setup, result, graded, truth))
+                seen = departments[task.id]
+                toolbox = (
+                    BrokenToolbox(seen, task.fault, task.fault_source)
+                    if task.fault and task.fault_source
+                    else None
+                )
+                result = run_task(task.question, setup, seen, ask, max_steps, toolbox)
+                graded = grade(task, result, truth, department.thresholds)
+                cases.append(Case(task, setup, result, graded))
     return cases
 
 
 def select(cases: list[Case], setup: Setup, faulty: bool) -> list[Case]:
-    return [c for c in cases if c.setup is setup and (c.task.family == FAULT) == faulty]
+    return [c for c in cases if c.setup is setup and (c.task.fault is not None) == faulty]
 
 
 def counts(cases: list[Case]) -> dict[str, int]:

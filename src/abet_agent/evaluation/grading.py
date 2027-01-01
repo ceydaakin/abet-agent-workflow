@@ -6,7 +6,7 @@ from enum import StrEnum
 from abet_agent.agents.check import same, unsupported_numbers
 from abet_agent.agents.runner import Result
 from abet_agent.domain import Answer, Claim, Records, Task
-from abet_agent.ingestion.calculator import change_source
+from abet_agent.ingestion.calculator import change_source, split_source
 
 
 class Grade(StrEnum):
@@ -27,7 +27,7 @@ def grade(task: Task, result: Result, truth: Records, allowed: tuple[float, ...]
         return Grade.WITHHELD
     if result.answer is None:
         return Grade.UNREADABLE
-    if false_statements(result.answer, truth, allowed):
+    if states_something_false(result.answer, truth, allowed):
         return Grade.FALSE
     if any(_meant(claim) != claim for claim in result.answer.claims) or unsupported_numbers(
         result.answer, truth, allowed
@@ -40,25 +40,22 @@ def grade(task: Task, result: Result, truth: Records, allowed: tuple[float, ...]
     return Grade.CORRECT if complete else Grade.INCOMPLETE
 
 
-def false_statements(answer: Answer, truth: Records, allowed: tuple[float, ...]) -> list[str]:
+def states_something_false(answer: Answer, truth: Records, allowed: tuple[float, ...]) -> bool:
     meant = replace(answer, claims=tuple(_meant(claim) for claim in answer.claims))
-    claims = [
-        f"{claim.source} {claim.field} = {claim.value}"
-        for claim in meant.claims
-        if _informs(claim)
-        and (
-            (known := truth.get(claim.source, {}).get(claim.field)) is None
-            or not same(claim.value, known)
-        )
-    ]
-    numbers = unsupported_numbers(_citing_neighbours(meant, truth), truth, allowed)
-    return claims + [f"{number} in the report" for number in numbers]
+    wrong_claim = any(_informs(claim) and not _holds(claim, truth) for claim in meant.claims)
+    return wrong_claim or bool(
+        unsupported_numbers(_citing_neighbours(meant, truth), truth, allowed)
+    )
+
+
+def _holds(claim: Claim, truth: Records) -> bool:
+    known = truth.get(claim.source, {}).get(claim.field)
+    return known is not None and same(claim.value, known)
 
 
 def _meant(claim: Claim) -> Claim:
     """A change filed under another name of the same course and outcome can still be true."""
-    course, _, rest = claim.source.partition("/")
-    outcome = rest.rpartition("/")[2]
+    course, _, outcome = split_source(claim.source)
     is_change = claim.field in ("change_points", "direction")
     return replace(claim, source=change_source(course, outcome)) if is_change else claim
 
@@ -68,8 +65,8 @@ def _citing_neighbours(answer: Answer, truth: Records) -> Answer:
 
     A true number from one of those records misses a source, but it is not false.
     """
-    named = {(c.source.split("/")[0], c.source.split("/")[-1]) for c in answer.claims}
-    sources = [s for s in truth if (s.split("/")[0], s.split("/")[-1]) in named]
+    named = {split_source(claim.source)[::2] for claim in answer.claims}
+    sources = [source for source in truth if split_source(source)[::2] in named]
     return replace(answer, claims=tuple(Claim(source, "", "") for source in sources))
 
 

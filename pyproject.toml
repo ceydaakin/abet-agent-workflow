@@ -29,7 +29,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 files = ["src"]
 disallow_untyped_defs = true
 [[tool.mypy.overrides]]
-module = ["mlx_vlm.*", "huggingface_hub.*", "mlx.*"]
+module = ["mlx_vlm.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

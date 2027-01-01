@@ -61,7 +61,7 @@ def test_a_perfect_model_gets_everything_right_in_every_setup(department: Depart
 
 
 def case(name: str, grade: Grade) -> Case:
-    return Case(Task(name, "d", "lookup", "?"), Setup.TOOLS, None, grade, {})  # type: ignore[arg-type]
+    return Case(Task(name, "d", "lookup", "?"), Setup.TOOLS, None, grade)  # type: ignore[arg-type]
 
 
 def test_paired_change_matches_tasks_not_positions() -> None:

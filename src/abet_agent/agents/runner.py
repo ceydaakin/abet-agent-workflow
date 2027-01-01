@@ -2,14 +2,15 @@
 
 import csv
 import io
+import json
 from dataclasses import dataclass
 from enum import StrEnum
 
 from abet_agent.agents.check import bare_numbers, problems
 from abet_agent.agents.model import Ask, Message
 from abet_agent.agents.parse import bound_answer, final_answer, tool_calls
-from abet_agent.agents.tools import TOOLS, Toolbox, as_text, enforce_contract, usable_records
-from abet_agent.domain import Answer, Department, Records, Task
+from abet_agent.agents.tools import TOOLS, Toolbox, enforce_contract
+from abet_agent.domain import Answer, Department, Records
 
 
 class Setup(StrEnum):
@@ -37,7 +38,6 @@ class Result:
     """The check stopped the answer. Otherwise a missing answer was unreadable."""
     reasons: tuple[str, ...] = ()
     seen: Records | None = None
-    steps: int = 0
 
 
 FIELDS = """Fields: attainment_pct (number), met_target (true or false), change_points (number, \
@@ -77,35 +77,40 @@ TOOL_RULES = (
 )
 
 
-def run_task(task: Task, setup: Setup, department: Department, ask: Ask, max_steps: int) -> Result:
+def run_task(
+    question: str,
+    setup: Setup,
+    department: Department,
+    ask: Ask,
+    max_steps: int,
+    toolbox: Toolbox | None = None,
+) -> Result:
     rules = RULES.format(
         pass_mark=department.pass_mark, target=department.target, version=department.version
     )
     if setup is Setup.RAW:
-        content = f"{_grades(department)}\n\nQuestion: {task.question}"
+        content = f"{_grades(department)}\n\nQuestion: {question}"
         reply = ask([_message("system", rules + RAW_RULES + FORMAT), _message("user", content)], [])
         answer, error = _read_answer(reply)
-        return Result(answer, reasons=error, steps=1)
+        return Result(answer, reasons=error)
     style = BOUND_FORMAT if setup is Setup.BOUND else FORMAT
     system = _message("system", rules + TOOL_RULES + style)
-    return _with_tools(
-        task, setup, department, ask, [system, _message("user", task.question)], max_steps
-    )
+    messages = [system, _message("user", question)]
+    return _with_tools(setup, department, ask, messages, max_steps, toolbox or Toolbox(department))
 
 
 def _with_tools(
-    task: Task,
     setup: Setup,
     department: Department,
     ask: Ask,
     messages: list[Message],
     max_steps: int,
+    toolbox: Toolbox,
 ) -> Result:
-    toolbox = Toolbox(department, task.fault, task.fault_source)
-    allowed = (float(department.pass_mark), float(department.target))
+    allowed = department.thresholds
     seen: Records = {}
     called = corrected = False
-    for step in range(1, max_steps + 1):
+    for _ in range(max_steps):
         reply = ask(messages, TOOLS)
         try:
             calls = tool_calls(reply)
@@ -128,26 +133,26 @@ def _with_tools(
             if setup is not Setup.TOOLS:
                 results = [enforce_contract(result, department.version) for result in results]
             for result in results:
-                seen = {**seen, **usable_records(result)}
-            messages = [*messages, turn, *(_message("tool", as_text(r)) for r in results)]
+                seen = {**seen, **result.get("records", {})}
+            messages = [*messages, turn, *(_message("tool", json.dumps(r)) for r in results)]
             continue
         answer, error = _read_answer(reply, seen if setup is Setup.BOUND else None)
         if setup not in GUARDED:
-            return Result(answer, reasons=error, seen=seen, steps=step)
+            return Result(answer, reasons=error, seen=seen)
         found = [*error, *(problems(answer, seen, allowed) if answer else ())]
         if setup is Setup.BOUND:
             found += bare_numbers(reply, allowed)
         if not called:
             found.append("no tool was called")
         if not found:
-            return Result(answer, seen=seen, steps=step)
+            return Result(answer, seen=seen)
         if corrected:
-            return Result(None, withheld=True, reasons=tuple(found), seen=seen, steps=step)
+            return Result(None, withheld=True, reasons=tuple(found), seen=seen)
         corrected = True
         request = "Your answer was rejected: " + "; ".join(found) + ". Send a corrected answer."
         messages = [*messages, _message("assistant", reply), _message("user", request)]
     withheld = setup in GUARDED
-    return Result(None, withheld, ("no answer within the step limit",), seen, max_steps)
+    return Result(None, withheld, ("no answer within the step limit",), seen)
 
 
 def _read_answer(reply: str, seen: Records | None = None) -> tuple[Answer | None, tuple[str, ...]]:

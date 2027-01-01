@@ -5,8 +5,9 @@ import pytest
 
 from abet_agent.agents.check import problems, unsupported_numbers
 from abet_agent.agents.runner import Setup, run_task
-from abet_agent.agents.tools import FAULTS, Toolbox, enforce_contract
+from abet_agent.agents.tools import Toolbox, enforce_contract
 from abet_agent.domain import Answer, Claim, Department, Records, Task
+from abet_agent.evaluation.faults import FAULTS, BrokenToolbox
 from abet_agent.evaluation.grading import Grade, grade
 from abet_agent.ingestion.calculator import all_records
 
@@ -42,7 +43,12 @@ class Script:
 
 
 def graded(task: Task, setup: Setup, department: Department, script: Script) -> Grade:
-    result = run_task(task, setup, department, script.ask, 6)
+    broken = (
+        BrokenToolbox(department, task.fault, task.fault_source)
+        if task.fault and task.fault_source
+        else None
+    )
+    result = run_task(task.question, setup, department, script.ask, 6, broken)
     return grade(task, result, all_records(department), LIMITS)
 
 
@@ -83,7 +89,7 @@ def test_the_contract_hides_unusable_values(department: Department, fault: str) 
     source = next(s for s in all_records(department) if "/change/" not in s)
     course, term, outcome = source.split("/")
     arguments = {"course": course, "term": term, "outcome": outcome}
-    result = Toolbox(department, fault, source).call("get_outcome", arguments)
+    result = BrokenToolbox(department, fault, source).call("get_outcome", arguments)
     assert result["status"] == "ok"
     strict = enforce_contract(result, department.version)
     assert strict["status"] == "failed"
@@ -96,7 +102,7 @@ def test_a_fault_reaches_comparisons_too(department: Department) -> None:
     source = f"{course}/{department.terms[0]}/{outcome}"
     arguments = {"course": course, "outcome": outcome}
     for fault in FAULTS:
-        result = Toolbox(department, fault, source).call("compare_terms", arguments)
+        result = BrokenToolbox(department, fault, source).call("compare_terms", arguments)
         assert enforce_contract(result, department.version)["status"] == "failed"
     healthy = Toolbox(department).call("compare_terms", arguments)
     assert enforce_contract(healthy, department.version) == healthy
@@ -107,7 +113,7 @@ def test_a_stale_value_is_false_without_the_contract(department: Department) -> 
     course, term, outcome = source.split("/")
     task = Task("t", "dev-1", "fault", "?", fault="stale", fault_source=source)
     wanted = {"course": course, "term": term, "outcome": outcome}
-    stale = Toolbox(department, "stale", source).call("get_outcome", wanted)
+    stale = BrokenToolbox(department, "stale", source).call("get_outcome", wanted)
     value = stale["records"][source]["attainment_pct"]
     lines = (call(**wanted), says(value, f"It was {value}%.", source=source))
     assert graded(task, Setup.TOOLS, department, Script(*lines)) is Grade.FALSE
@@ -211,7 +217,7 @@ BOUND = f"REPORT: It was [{SOURCE} attainment_pct]%, against a target of 70%."
 
 def test_bound_numbers_come_from_code(by_hand: Department) -> None:
     script = Script(call(), BOUND)
-    result = run_task(TASK, Setup.BOUND, by_hand, script.ask, 6)
+    result = run_task(TASK.question, Setup.BOUND, by_hand, script.ask, 6)
     assert result.answer is not None
     assert result.answer.report == "It was 50.0%, against a target of 70%."
     assert grade(TASK, result, all_records(by_hand), LIMITS) is Grade.CORRECT
@@ -240,7 +246,7 @@ def test_a_swapped_sentence_passes_the_check_but_cannot_be_written_bound(
         f"REPORT: It was [{old} attainment_pct]% in 2025-fall and "
         f"[{SOURCE} attainment_pct]% in 2026-fall."
     )
-    result = run_task(task, Setup.BOUND, by_hand, Script(calls, bound).ask, 6)
+    result = run_task(task.question, Setup.BOUND, by_hand, Script(calls, bound).ask, 6)
     assert result.answer is not None
     assert result.answer.report == "It was 66.7% in 2025-fall and 50.0% in 2026-fall."
 

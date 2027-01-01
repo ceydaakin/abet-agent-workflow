@@ -1,6 +1,7 @@
 """The result tables, written from graded cases."""
 
 from collections import defaultdict
+from itertools import pairwise
 
 from abet_agent.agents.runner import Setup
 from abet_agent.config import EvaluationConfig
@@ -14,12 +15,7 @@ LABELS = {
     Setup.CHECKED: "+ answer check",
     Setup.BOUND: "+ bound numbers",
 }
-STEPS = (
-    (Setup.RAW, Setup.TOOLS),
-    (Setup.TOOLS, Setup.CONTRACT),
-    (Setup.CONTRACT, Setup.CHECKED),
-    (Setup.CHECKED, Setup.BOUND),
-)
+STEPS = tuple(pairwise(Setup))
 
 
 def format_results(cases_by_model: dict[str, list[Case]], config: EvaluationConfig) -> str:

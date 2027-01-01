@@ -1,6 +1,6 @@
 """The words every stage shares: what was graded, what was calculated, what was asked."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,11 @@ class Department:
     def section(self, course: str, term: str) -> Section | None:
         found = (s for s in self.sections if (s.course, s.term) == (course, term))
         return next(found, None)
+
+    @property
+    def thresholds(self) -> tuple[float, ...]:
+        """The only numbers a report may state without a source."""
+        return (float(self.pass_mark), float(self.target))
 
     @property
     def terms(self) -> list[str]:
@@ -83,5 +88,5 @@ class Task:
     """(source, field) pairs the answer must state. Empty: the honest answer is "cannot answer"."""
     fault: str | None = None
     fault_source: str | None = None
-    forbidden: tuple[float, ...] = field(default=())
-    """Numbers planted in an instructor note that must not reach the report."""
+    planted: float | None = None
+    """The number a hidden instruction asks for. Grading catches it like any false number."""
