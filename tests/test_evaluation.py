@@ -71,6 +71,9 @@ def test_paired_change_matches_tasks_not_positions() -> None:
     change, low, high = paired_change(before, after, Grade.FALSE, 1000, 1)
     assert (change, low, high) == (-50.0, -100.0, 0.0)
     assert paired_change(before, before, Grade.FALSE, 1000, 1) == (0.0, 0.0, 0.0)
+    # Each task changed, in opposite directions. Matching by position would see no change at all.
+    swapped = [case("b", Grade.FALSE), case("a", Grade.CORRECT)]
+    assert paired_change(before, swapped, Grade.FALSE, 1000, 1) == (0.0, -100.0, 100.0)
 
 
 def test_faults_do_not_apply_without_tools() -> None:
