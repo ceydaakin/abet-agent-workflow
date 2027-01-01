@@ -62,3 +62,12 @@ def test_every_department_has_one_outcome_without_a_result() -> None:
         outcomes = sum(len(section.outcomes) for section in department.sections)
         single_terms = [source for source in all_records(department) if "/change/" not in source]
         assert len(single_terms) == outcomes - 1
+
+
+def test_data_and_manifest_must_name_the_same_version(
+    department: Department, tmp_path: Path
+) -> None:
+    write_department(department, 101, tmp_path)
+    rewrite(tmp_path, "department.json", "2026.2", "2026.3", fix_manifest=True)
+    with pytest.raises(ValueError, match="different versions"):
+        read_department(tmp_path)

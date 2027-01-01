@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from abet_agent.agents.check import same, unclaimed_numbers
 from abet_agent.agents.runner import Result
-from abet_agent.domain import Answer, Records, Task
+from abet_agent.domain import Answer, Claim, Records, Task
 
 
 class Grade(StrEnum):
@@ -36,7 +36,15 @@ def false_statements(answer: Answer, truth: Records, allowed: tuple[float, ...])
     claims = [
         f"{claim.source} {claim.field} = {claim.value}"
         for claim in answer.claims
-        if (known := truth.get(claim.source, {}).get(claim.field)) is None
-        or not same(claim.value, known)
+        if _informs(claim)
+        and (
+            (known := truth.get(claim.source, {}).get(claim.field)) is None
+            or not same(claim.value, known)
+        )
     ]
     return claims + [f"{number} in the report" for number in unclaimed_numbers(answer, allowed)]
+
+
+def _informs(claim: Claim) -> bool:
+    """A quoted error such as "#REF!" tells the reader nothing, so it cannot be false."""
+    return not isinstance(claim.value, str) or claim.field == "direction"

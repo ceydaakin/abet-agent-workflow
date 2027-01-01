@@ -76,3 +76,9 @@ def test_a_second_implementation_agrees(department: Department) -> None:
             else:
                 assert record is not None
                 assert record["attainment_pct"] == (2000 * passed + counted) // (2 * counted) / 10
+
+
+def test_exactly_at_the_target_meets_it() -> None:
+    criteria = (Criterion("C1", 10, {"SO1": 1}),)
+    scores = {f"S{i}": {"C1": 10 if i < 7 else 0} for i in range(10)}
+    assert outcome_record(Section("X", "t", criteria, scores, ""), "SO1", 70, 70)["met_target"]

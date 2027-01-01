@@ -37,7 +37,8 @@ class Result:
 FORMAT = """Finish with one JSON object and nothing else:
 {"status": "ANSWERED" or "CANNOT_ANSWER", "claims": [{"source": ..., "field": ..., "value": ...}], \
 "report": "one or two sentences for the assessment report"}
-- Sources look like COURSE/TERM/OUTCOME for one term and COURSE/change/OUTCOME for a change.
+- Sources look like ABC100/2020-fall/SO9 for one term and ABC100/change/SO9 for a change.
+- One claim per field: {"source": "ABC100/2020-fall/SO9", "field": "attainment_pct", "value": 12.3}
 - Fields are attainment_pct (number), met_target (true or false), change_points (number, last term \
 minus first term) and direction ("up", "down" or "same").
 - List every number of the report in claims, copied exactly, with one decimal.

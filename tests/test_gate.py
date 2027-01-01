@@ -1,5 +1,5 @@
 import json
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -161,3 +161,13 @@ def test_code_writes_the_values_and_an_unanswered_question_has_no_draft() -> Non
     assert "met_target: no" in drafts[0].body
     with pytest.raises(ValueError):
         drafts_from(Answer(False, (), "No data."), targets, "2026.2")
+
+
+def test_a_release_waits_for_whoever_holds_the_ledger(tmp_path: Path) -> None:
+    approved(tmp_path)
+    with ThreadPoolExecutor(1) as pool:
+        with Ledger(tmp_path / "ledger.jsonl").locked():
+            release = pool.submit(_try_release, tmp_path)
+            with pytest.raises(TimeoutError):
+                release.result(timeout=0.3)
+        assert release.result(timeout=5)

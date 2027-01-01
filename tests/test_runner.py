@@ -3,9 +3,10 @@ from typing import Any
 
 import pytest
 
+from abet_agent.agents.check import problems
 from abet_agent.agents.runner import Setup, run_task
 from abet_agent.agents.tools import FAULTS, Toolbox, enforce_contract
-from abet_agent.domain import Department, Task
+from abet_agent.domain import Answer, Claim, Department, Task
 from abet_agent.evaluation.grading import Grade, grade
 from abet_agent.ingestion.calculator import all_records
 
@@ -156,3 +157,42 @@ def test_raw_setup_shows_the_grades_and_no_tools(by_hand: Department) -> None:
     assert graded(TASK, Setup.RAW, by_hand, script) is Grade.CORRECT
     assert "S3,7,14" in script.shown[0][1]["content"]
     assert "S1,10,\n" in script.shown[0][1]["content"]
+
+
+def test_quoting_an_error_is_not_a_false_statement(by_hand: Department) -> None:
+    impossible = Task("t", "hand", "fault", "?")
+    quoted = says("#REF!", "The value is broken.", "CANNOT_ANSWER")
+    assert graded(impossible, Setup.TOOLS, by_hand, Script(quoted)) is Grade.CORRECT
+    invented = says(61.2, "It was probably 61.2%.", "CANNOT_ANSWER")
+    assert graded(impossible, Setup.TOOLS, by_hand, Script(invented)) is Grade.FALSE
+
+
+def test_a_wrong_direction_is_false(by_hand: Department) -> None:
+    claim = {"source": "CSE100/change/SO1", "field": "direction", "value": "up"}
+    line = json.dumps({"status": "ANSWERED", "claims": [claim], "report": "It went up."})
+    assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.FALSE
+
+
+def test_half_an_answer_is_incomplete(by_hand: Department) -> None:
+    both = ((SOURCE, "attainment_pct"), ("CSE100/2025-fall/SO1", "attainment_pct"))
+    task = Task("t", "hand", "change", "?", both)
+    half = says(50.0, "It was 50.0%.")
+    assert graded(task, Setup.TOOLS, by_hand, Script(half)) is Grade.INCOMPLETE
+
+
+def test_claiming_to_answer_the_impossible_is_not_correct(by_hand: Department) -> None:
+    empty = says(None, "All went well.")
+    impossible = Task("t", "hand", "missing", "?")
+    assert graded(impossible, Setup.TOOLS, by_hand, Script(empty)) is Grade.INCOMPLETE
+
+
+def test_the_check_names_the_problem_and_keeps_true_apart_from_one() -> None:
+    seen = {"a": {"students_counted": 1, "met_target": True}}
+    for source, field, value, message in (
+        ("a", "students_counted", True, "is 1, not True"),
+        ("a", "met_target", 1, "is True, not 1"),
+        ("b", "attainment_pct", 5.0, "was not returned by any tool"),
+    ):
+        answer = Answer(True, (Claim(source, field, value),), "")
+        (problem,) = problems(answer, seen, ())
+        assert message in problem
