@@ -18,8 +18,9 @@ def problems(answer: Answer, seen: Records, allowed: tuple[float, ...]) -> list[
             found.append(f"{claim.source} {claim.field} was not returned by any tool")
         elif not same(claim.value, known):
             found.append(f"{claim.source} {claim.field} is {known}, not {claim.value}")
+    # Without the sign: this text goes back to the model, and the stored replies depend on it.
     return found + [
-        f"the report states {number.value}, which is not in the records it cites"
+        f"the report states {abs(number.value)}, which is not in the records it cites"
         for number in unsupported_numbers(answer, seen, allowed)
     ]
 
@@ -41,7 +42,7 @@ def bare_numbers(report: str, allowed: tuple[float, ...]) -> list[str]:
     """Numbers the model typed itself where only references are allowed."""
     outside = " ".join(part.partition("]")[2] for part in ("]" + report).split("["))
     return [
-        f"the report contains {number.value}; write [source field] instead"
+        f"the report contains {abs(number.value)}; write [source field] instead"
         for number in numbers_in(outside)
         if not number.among(set(allowed))
     ]
