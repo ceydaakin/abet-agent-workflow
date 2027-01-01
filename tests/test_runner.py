@@ -74,7 +74,8 @@ def test_one_correction_is_allowed_and_told_why(by_hand: Department) -> None:
 
 def test_a_number_from_memory_is_withheld_even_when_it_is_true(by_hand: Department) -> None:
     true = says(50.0, "It was 50.0%.")
-    assert graded(TASK, Setup.CHECKED, by_hand, Script(true, true)) is Grade.WITHHELD
+    other = call(course="CSE100", term="2025-fall", outcome="SO1")
+    assert graded(TASK, Setup.CHECKED, by_hand, Script(other, true, true)) is Grade.WITHHELD
 
 
 @pytest.mark.parametrize("fault", ["empty", "malformed", "stale"])
