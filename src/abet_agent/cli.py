@@ -12,6 +12,7 @@ from abet_agent.config import Config, load_config
 from abet_agent.data.store import read_department, write_department
 from abet_agent.data.synthetic import generate
 from abet_agent.demo.page import demo_page
+from abet_agent.domain import Department
 from abet_agent.evaluation.experiment import Case, counts, run_department, select
 from abet_agent.evaluation.report import format_results, summary
 from abet_agent.workflows.drafts import Draft, Kind, drafts_from
@@ -45,7 +46,7 @@ def ask(config: Config, args: argparse.Namespace) -> None:
         store = ReplyStore(replies_path(args.run, name, args.split), model.ask)
         for department, seed in splits(config)[args.split].items():
             cases = run_department(
-                read_department(DATA / department), seed, store.ask, config.agent.max_steps
+                department_of(config, department), seed, store.ask, config.agent.max_steps
             )
             done = {setup.value: counts(select(cases, setup, False)) for setup in Setup}
             shown = done if args.split == "dev" else "done"
@@ -83,8 +84,8 @@ def compare(config: Config, args: argparse.Namespace) -> None:
 def draft(config: Config, args: argparse.Namespace) -> None:
     cases = stored_cases(config, args.run, DEMO_MODEL)
     found = [c for c in cases if c.task.id == args.task and c.setup is Setup.BOUND]
-    if not found or found[0].result.answer is None:
-        raise SystemExit(f"{args.task} has no checked answer")
+    if not found or not found[0].result.answer or not found[0].result.answer.answered:
+        raise SystemExit(f"{args.task} has no answer that could become a draft")
     for item in drafts_from(found[0].result.answer, TARGETS, config.data.version):
         gate(config).submit(item)
         path = draft_path(item.digest)
@@ -104,6 +105,13 @@ def decide(config: Config, args: argparse.Namespace) -> None:
 
 def release(config: Config, args: argparse.Namespace) -> None:
     print(f"written to {gate(config).release(read_draft(args.draft))}, not sent")
+
+
+def department_of(config: Config, name: str) -> Department:
+    department = read_department(DATA / name)
+    if department.version != config.data.version:
+        raise SystemExit(f"{name} holds data {department.version}; run `abet-agent prepare`")
+    return department
 
 
 def gate(config: Config) -> Gate:
@@ -138,7 +146,7 @@ def stored_cases(config: Config, run: Path, model: str) -> list[Case]:
         case
         for name, seed in config.data.test.items()
         for case in run_department(
-            read_department(DATA / name), seed, store.ask, config.agent.max_steps
+            department_of(config, name), seed, store.ask, config.agent.max_steps
         )
     ]
 

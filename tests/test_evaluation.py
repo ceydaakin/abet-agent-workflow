@@ -84,7 +84,7 @@ def test_the_demo_shows_every_kind_and_escapes_model_text(department: Department
     honest = perfect(department, 101)
 
     def ask(messages: list[dict], tools: list[dict]) -> str:
-        return honest(messages, tools).replace("See ", "<img src=x onerror=alert(1)> ")
+        return honest(messages, tools).replace("See ", "<img src=x onerror=boom> ")
 
     cases = run_department(department, 101, ask, 6)
     assert len(demo_cases(cases)) == 7

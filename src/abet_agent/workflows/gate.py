@@ -38,7 +38,7 @@ class Gate:
         with self._ledger.locked():
             if approver not in self._approvers:
                 self._refuse(draft, approver, f"{approver} may not approve")
-            if not self._history(draft):
+            if not any(entry.event is Event.DRAFTED for entry in self._history(draft)):
                 self._refuse(draft, approver, "this exact draft was never submitted")
             self._write(draft, Event.APPROVED if approved else Event.DENIED, approver)
 

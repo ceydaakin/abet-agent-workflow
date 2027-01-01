@@ -51,7 +51,8 @@ def demo_cases(cases: list[Case]) -> list[Case]:
 def demo_page(cases: list[Case], model: str, data_version: str) -> str:
     picked = demo_cases(cases)
     articles = "".join(_article(case, i) for i, case in enumerate(picked))
-    answered = next(c for c in picked if c.grade is Grade.CORRECT and c.task.expected)
+    bound = (case for case in cases if case.setup is Setup.BOUND and case.task.expected)
+    answered = next(case for case in bound if case.grade is Grade.CORRECT)
     assert answered.result.answer is not None
     targets = {Kind.EMAIL: "department-chair@example.edu"}
     draft = drafts_from(answered.result.answer, targets, data_version)[0]

@@ -72,7 +72,10 @@ class Ledger:
     def _lines(self) -> list[dict[str, str]]:
         if not self._path.exists():
             return []
-        return [json.loads(line) for line in self._path.read_text().splitlines()]
+        try:
+            return [json.loads(line) for line in self._path.read_text().splitlines()]
+        except json.JSONDecodeError as error:
+            raise ValueError(f"{self._path} has a line that was cut or damaged") from error
 
 
 def _chained(previous: str, entry: dict[str, str]) -> str:

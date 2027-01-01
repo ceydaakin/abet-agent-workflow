@@ -126,24 +126,51 @@ def _value(text: str) -> Value:
         return text
 
 
-SEPARATORS = str.maketrans(dict.fromkeys("–—−/=:;|~≈<>", " "))
 SEASONS = ("fall", "spring", "summer", "winter")
 
 
-def numbers_in(text: str) -> list[float]:
-    """Every number, including "7.1-point". Ids such as CSE210, SO2 and 2026-fall are not numbers.
+@dataclass(frozen=True)
+class Number:
+    """A number in a text. NaN, which equals nothing, when it has digits but cannot be read."""
 
-    A word that starts with a digit but cannot be read becomes NaN, which equals no known value, so
-    the check stops it. Numbers written as words are not seen.
+    value: float
+    signed: bool = False
+
+    def among(self, known: set[float]) -> bool:
+        """A "16.7 points" may describe a fall of 16.7, but "+16.7" may not."""
+        return self.value in (known if self.signed else {abs(value) for value in known})
+
+
+def numbers_in(text: str) -> list[Number]:
+    """Every word with a digit counts, unless it is an id, a term or a version.
+
+    Numbers written as words, such as "two thirds", are not seen.
     """
+    spaced = "".join(c if c.isalnum() or c in ".,-+−" else " " for c in text).replace("−", "-")
     found = []
-    for word in text.translate(SEPARATORS).split():
-        bare = word.strip("()[]{}.,!?\"'`*_+-%")
-        head, _, tail = bare.partition("-")
-        if not bare[:1].isdigit() or tail in SEASONS:
+    words = spaced.split()
+    for before, word, after in zip(["", *words], words, [*words[1:], ""], strict=False):
+        sign = word[0] if word[0] in "+-" else ""
+        head, _, tail = word.strip("+-.,").partition("-")
+        named = {tail, before.lower(), after.strip(".,").lower()} & set(SEASONS)
+        if len(head) == 4 and head.isdecimal() and named:
             continue
-        try:
-            found.append(float(head.rstrip("%")))
-        except ValueError:
-            found.append(float("nan"))
+        pieces = [piece.strip("+.,") for piece in word.lstrip("+-").split("-")]
+        for i, piece in enumerate(pieces):
+            if any(c.isdigit() for c in piece) and not _is_name(piece):
+                found.append(_number(piece, sign if i == 0 else ""))
     return found
+
+
+def _is_name(piece: str) -> bool:
+    """CSE210 and SO2, or the version v2026.2."""
+    if piece[0] == "v":
+        return piece[1:].replace(".", "").isdecimal()
+    return piece[0].isalpha() and piece.isalnum() and piece.isupper()
+
+
+def _number(piece: str, sign: str) -> Number:
+    try:
+        return Number(float(sign + piece), signed=bool(sign))
+    except ValueError:
+        return Number(float("nan"))

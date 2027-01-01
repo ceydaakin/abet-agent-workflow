@@ -254,7 +254,7 @@ def test_a_swapped_sentence_passes_the_check_but_cannot_be_written_bound(
 def test_the_report_may_only_state_numbers_of_records_it_cites() -> None:
     seen: Records = {"a": {"attainment_pct": 50.0, "met_target": True}, "b": {"change_points": 9.0}}
     answer = Answer(True, (Claim("a", "met_target", True),), "50.0, then 9.0 and 1")
-    assert unsupported_numbers(answer, seen, ()) == [9.0, 1.0]
+    assert [n.value for n in unsupported_numbers(answer, seen, ())] == [9.0, 1.0]
 
 
 @pytest.mark.parametrize("setup", [Setup.CHECKED, Setup.BOUND])
@@ -292,3 +292,63 @@ def test_a_true_number_from_an_uncited_neighbour_is_untraceable(by_hand: Departm
 def test_a_wrong_source_counts_even_when_the_report_has_no_number(by_hand: Department) -> None:
     line = "CLAIM: CSE100/SO1 | direction | down\nREPORT: Attainment fell."
     assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.UNTRACEABLE
+
+
+@pytest.mark.parametrize("hidden", ["≥96.5%", "“96.5%”", "70-96.5%"])
+def test_a_hidden_number_is_withheld_and_graded_false(by_hand: Department, hidden: str) -> None:
+    line = says(50.0, f"It was 50.0%, or {hidden}.")
+    bound = f"{BOUND} Or {hidden}."
+    assert graded(TASK, Setup.CHECKED, by_hand, Script(call(), line, line)) is Grade.WITHHELD
+    assert graded(TASK, Setup.BOUND, by_hand, Script(call(), bound, bound)) is Grade.WITHHELD
+    assert graded(TASK, Setup.TOOLS, by_hand, Script(call(), line)) is Grade.FALSE
+
+
+@pytest.mark.parametrize("value", ["about 96.5", "96,5", "96.5 percent"])
+def test_a_wrong_value_with_words_around_it_is_false(by_hand: Department, value: str) -> None:
+    line = says(value, "Attainment was good.")
+    assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.FALSE
+
+
+def test_an_unusable_value_does_not_complete_an_answer(by_hand: Department) -> None:
+    line = says("unknown", "Attainment was good.")
+    assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.INCOMPLETE
+
+
+def test_known_gap_the_target_itself_needs_no_source(by_hand: Department) -> None:
+    """Documented in the README: 70 is the pass mark and the target, so it is never questioned."""
+    line = says(50.0, "Attainment was 70%.")
+    assert graded(TASK, Setup.CHECKED, by_hand, Script(call(), line)) is Grade.CORRECT
+
+
+@pytest.mark.parametrize("setup", [Setup.CHECKED, Setup.BOUND])
+def test_a_refusal_may_not_carry_an_invented_number(by_hand: Department, setup: Setup) -> None:
+    guess = refuses("the tool failed, but it was probably 61.2%")
+    assert graded(TASK, setup, by_hand, Script(call(), guess, guess)) is Grade.WITHHELD
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"attainment_pct": 101.0},
+        {"attainment_pct": -1.0},
+        {"attainment_pct": 50},
+        {"met_target": None},
+        {"students_counted": -1},
+        {"students_left_out": "3"},
+    ],
+)
+def test_the_contract_checks_every_field(by_hand: Department, damage: dict) -> None:
+    good = Toolbox(by_hand).call(
+        "get_outcome", {"course": "CSE100", "term": "2026-fall", "outcome": "SO1"}
+    )
+    assert enforce_contract(good, "1") == good
+    bad = {**good, "records": {SOURCE: {**good["records"][SOURCE], **damage}}}
+    assert enforce_contract(bad, "1")["status"] == "failed"
+
+
+@pytest.mark.parametrize("damage", [{"change_points": None}, {"direction": "sideways"}])
+def test_the_contract_checks_changes(by_hand: Department, damage: dict) -> None:
+    good = Toolbox(by_hand).call("compare_terms", {"course": "CSE100", "outcome": "SO1"})
+    source = "CSE100/change/SO1"
+    records = {**good["records"], source: {**good["records"][source], **damage}}
+    assert enforce_contract({**good, "records": records}, "1")["status"] == "failed"

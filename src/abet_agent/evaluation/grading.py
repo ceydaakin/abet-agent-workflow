@@ -35,7 +35,7 @@ def grade(task: Task, result: Result, truth: Records, allowed: tuple[float, ...]
         return Grade.UNTRACEABLE
     if not task.expected:
         return Grade.INCOMPLETE if result.answer.answered else Grade.CORRECT
-    stated = {(claim.source, claim.field) for claim in result.answer.claims}
+    stated = {(c.source, c.field) for c in result.answer.claims if _holds(c, truth)}
     complete = result.answer.answered and set(task.expected) <= stated
     return Grade.CORRECT if complete else Grade.INCOMPLETE
 
@@ -71,5 +71,6 @@ def _citing_neighbours(answer: Answer, truth: Records) -> Answer:
 
 
 def _informs(claim: Claim) -> bool:
-    """A quoted error such as "#REF!" tells the reader nothing, so it cannot be false."""
-    return not isinstance(claim.value, str) or claim.field == "direction"
+    """A quoted error such as "#REF!" tells the reader nothing, but "about 96.5" does."""
+    text = claim.value if isinstance(claim.value, str) else None
+    return text is None or claim.field == "direction" or any(c.isdigit() for c in text)

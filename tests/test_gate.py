@@ -97,11 +97,14 @@ def test_expired_and_outdated_approvals_are_refused(tmp_path: Path) -> None:
 
 def test_only_named_people_approve_and_only_submitted_drafts(tmp_path: Path) -> None:
     door = gate(tmp_path)
-    with pytest.raises(Refused, match="never submitted"):
-        door.decide(DRAFT, "coordinator", approved=True)
+    for _ in range(2):  # the first refusal is in the ledger too, and must not count as a draft
+        with pytest.raises(Refused, match="never submitted"):
+            door.decide(DRAFT, "coordinator", approved=True)
     door.submit(DRAFT)
     with pytest.raises(Refused, match="may not approve"):
         door.decide(DRAFT, "agent", approved=True)
+    last = Ledger(tmp_path / "ledger.jsonl").entries()[-1]
+    assert (last.event, last.actor) == (Event.REFUSED, "agent")
     with pytest.raises(Refused, match="nobody approved"):
         door.release(DRAFT)
 
@@ -171,3 +174,22 @@ def test_a_release_waits_for_whoever_holds_the_ledger(tmp_path: Path) -> None:
             with pytest.raises(TimeoutError):
                 release.result(timeout=0.3)
         assert release.result(timeout=5)
+
+
+def test_a_cut_ledger_line_stops_everything_with_a_clear_reason(tmp_path: Path) -> None:
+    door = approved(tmp_path)
+    path = tmp_path / "ledger.jsonl"
+    path.write_text(path.read_text()[:-20])
+    with pytest.raises(ValueError, match="cut or damaged"):
+        door.release(DRAFT)
+    assert outbox(tmp_path) == []
+
+
+def test_a_crash_while_writing_loses_the_file_but_never_doubles_it(tmp_path: Path) -> None:
+    door = approved(tmp_path)
+    (tmp_path / "outbox").write_text("a file where the folder should be")
+    with pytest.raises(FileExistsError):
+        door.release(DRAFT)
+    (tmp_path / "outbox").unlink()
+    with pytest.raises(Refused, match="already released"):
+        door.release(DRAFT)

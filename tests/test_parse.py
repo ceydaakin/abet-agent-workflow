@@ -126,15 +126,49 @@ def test_references_to_nothing_are_errors(report: str) -> None:
         bound_answer(f"REPORT: {report}", SEEN)
 
 
+def values(text: str) -> list[float]:
+    return [number.value for number in numbers_in(text)]
+
+
 def test_numbers_in_text() -> None:
-    text = "In 2026-fall, SO2 of CSE210 fell from 71.4% to (64.3%), -7.1 points; target: 70%."
-    assert numbers_in(text) == [71.4, 64.3, 7.1, 70.0]
-    assert numbers_in("SO2/SO3: 50.0%/60.0%, 40–45") == [50.0, 60.0, 40.0, 45.0]
-    assert numbers_in("a 7.1-point drop and a 3.0-percentage-point rise") == [7.1, 3.0]
-    assert numbers_in("SO2=64.3% (~64.3), **64.3%** at 64.3%-level") == [64.3] * 4
+    text = "In 2026-fall, SO2 of CSE210 (v2026.2) fell from 71.4% to (64.3%), -7.1; target: 70%."
+    assert values(text) == [71.4, 64.3, -7.1, 70.0]
+    assert values("SO2/SO3: 50.0%/60.0%, 40–45") == [50.0, 60.0, 40.0, 45.0]
+    assert values("a 7.1-point drop and a 3.0-percentage-point rise") == [7.1, 3.0]
+    assert values("CSE210-SO2, 2026-spring.") == []
+    assert values("In Fall 2026, and in 2025 fall.") == []
+    assert values("in 2026 it rose") == [2026.0]
 
 
-def test_numbers_that_cannot_be_read_match_nothing() -> None:
-    for text in ("64,3%", "64.3pp", "1.2.3"):
-        (number,) = numbers_in(text)
-        assert number != number
+@pytest.mark.parametrize(
+    "text",
+    [
+        "“96.5%”",
+        "→96.5%",
+        "≥96.5%",
+        "±96.5",
+        "$96.5",
+        "SO2=96.5%",
+        "**96.5%**",
+        "(~96.5)",
+        "96.5pp",
+    ],
+)
+def test_symbols_do_not_hide_a_number(text: str) -> None:
+    (number,) = numbers_in(text)
+    assert number.value == 96.5 or number.value != number.value
+
+
+def test_both_ends_of_a_range_count() -> None:
+    assert values("70-96.5%") == values("70–96.5%") == [70.0, 96.5]
+
+
+@pytest.mark.parametrize("text", ["64,3%", "1.2.3", "approx.96.5%", "x96.5", "so2", "2026-27a"])
+def test_numbers_that_cannot_be_read_match_nothing(text: str) -> None:
+    assert any(not number.among({64.3, 96.5, 2.0, 2026.0}) for number in numbers_in(text))
+
+
+def test_an_explicit_sign_must_agree() -> None:
+    (plain,), (plus,), (minus,) = map(numbers_in, ("16.7", "+16.7", "−16.7"))
+    assert plain.among({-16.7}) and minus.among({-16.7})
+    assert not plus.among({-16.7}) and not minus.among({16.7})
