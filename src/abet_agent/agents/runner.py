@@ -49,12 +49,14 @@ CANNOT_ANSWER: the reason in one sentence"""
 FORMAT = f"""Your final reply has one CLAIM line per value, then the report. For example:
 CLAIM: ABC100/2020-fall/SO9 | attainment_pct | 12.3
 REPORT: one or two sentences for the assessment report
-Copy every number of the report exactly, with one decimal, and claim it. {FIELDS}
+Copy every number of the report exactly, with one decimal, and claim it. If the report says \
+whether a target was met, claim met_target too. {FIELDS}
 {REFUSE}"""
 BOUND_FORMAT = f"""Your final reply is one report of one or two sentences. Never type a number. \
 Write the source and field in square brackets, and the value is put there for you. For example:
 REPORT: Attainment of SO9 in ABC100 was [ABC100/2020-fall/SO9 attainment_pct]% in 2020-fall.
-{FIELDS}
+If the report says whether a target was met, write it as "target met: [ABC100/2020-fall/SO9 \
+met_target]". {FIELDS}
 {REFUSE}"""
 RULES = (
     "You write course assessment notes for a university department. "
@@ -69,7 +71,10 @@ RAW_RULES = (
     "leave out only the students with an empty grade in one of those criteria and calculate from "
     "all the others. The answer is missing only when no student is left.\n"
 )
-TOOL_RULES = "Get every value from the tools. Never calculate or remember a number yourself.\n"
+TOOL_RULES = (
+    "Get every value from the tools, and call them before you say that something is missing. "
+    "Never calculate or remember a number yourself: compare_terms gives the change.\n"
+)
 
 
 def run_task(task: Task, setup: Setup, department: Department, ask: Ask, max_steps: int) -> Result:
@@ -99,7 +104,7 @@ def _with_tools(
     toolbox = Toolbox(department, task.fault, task.fault_source)
     allowed = (float(department.pass_mark), float(department.target))
     seen: Records = {}
-    corrected = False
+    called = corrected = False
     for step in range(1, max_steps + 1):
         reply = ask(messages, TOOLS)
         try:
@@ -118,6 +123,7 @@ def _with_tools(
                 "content": "",
                 "tool_calls": [{"type": "function", "function": f} for f in functions],
             }
+            called = True
             results = [toolbox.call(call.name, call.arguments) for call in calls]
             if setup is not Setup.TOOLS:
                 results = [enforce_contract(result, department.version) for result in results]
@@ -131,6 +137,8 @@ def _with_tools(
         found = [*error, *(problems(answer, seen, allowed) if answer else ())]
         if setup is Setup.BOUND:
             found += bare_numbers(reply, allowed)
+        if not called:
+            found.append("no tool was called")
         if not found:
             return Result(answer, seen=seen, steps=step)
         if corrected:

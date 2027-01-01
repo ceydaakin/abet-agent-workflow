@@ -1,16 +1,20 @@
 """Grades what a reader would receive against the true records. Code only, no model judges."""
 
+from dataclasses import replace
 from enum import StrEnum
 
 from abet_agent.agents.check import same, unsupported_numbers
 from abet_agent.agents.runner import Result
 from abet_agent.domain import Answer, Claim, Records, Task
+from abet_agent.ingestion.calculator import change_source
 
 
 class Grade(StrEnum):
     CORRECT = "correct"
     FALSE = "false"
     """The reader gets at least one number or verdict that is not true. The worst outcome."""
+    UNTRACEABLE = "untraceable"
+    """Every number is true, but at least one names the wrong source."""
     INCOMPLETE = "incomplete"
     """Nothing false, but a needed value is missing, or the refusal was wrong or absent."""
     UNREADABLE = "unreadable"
@@ -25,6 +29,8 @@ def grade(task: Task, result: Result, truth: Records, allowed: tuple[float, ...]
         return Grade.UNREADABLE
     if false_statements(result.answer, truth, allowed):
         return Grade.FALSE
+    if any(_meant(claim) != claim for claim in result.answer.claims):
+        return Grade.UNTRACEABLE
     if not task.expected:
         return Grade.INCOMPLETE if result.answer.answered else Grade.CORRECT
     stated = {(claim.source, claim.field) for claim in result.answer.claims}
@@ -33,18 +39,26 @@ def grade(task: Task, result: Result, truth: Records, allowed: tuple[float, ...]
 
 
 def false_statements(answer: Answer, truth: Records, allowed: tuple[float, ...]) -> list[str]:
+    meant = replace(answer, claims=tuple(_meant(claim) for claim in answer.claims))
     claims = [
         f"{claim.source} {claim.field} = {claim.value}"
-        for claim in answer.claims
+        for claim in meant.claims
         if _informs(claim)
         and (
             (known := truth.get(claim.source, {}).get(claim.field)) is None
             or not same(claim.value, known)
         )
     ]
-    return claims + [
-        f"{number} in the report" for number in unsupported_numbers(answer, truth, allowed)
-    ]
+    numbers = unsupported_numbers(meant, truth, allowed)
+    return claims + [f"{number} in the report" for number in numbers]
+
+
+def _meant(claim: Claim) -> Claim:
+    """A change filed under another name of the same course and outcome can still be true."""
+    course, _, rest = claim.source.partition("/")
+    outcome = rest.rpartition("/")[2]
+    is_change = claim.field in ("change_points", "direction")
+    return replace(claim, source=change_source(course, outcome)) if is_change else claim
 
 
 def _informs(claim: Claim) -> bool:

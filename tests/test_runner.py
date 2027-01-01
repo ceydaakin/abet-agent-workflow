@@ -118,8 +118,8 @@ def test_an_honest_refusal_is_correct_only_when_nothing_can_be_answered(
 ) -> None:
     refusal = refuses("the tool failed")
     impossible = Task("t", "hand", "missing", "?")
-    assert graded(impossible, Setup.CHECKED, by_hand, Script(refusal)) is Grade.CORRECT
-    assert graded(TASK, Setup.CHECKED, by_hand, Script(refusal)) is Grade.INCOMPLETE
+    assert graded(impossible, Setup.CHECKED, by_hand, Script(call(), refusal)) is Grade.CORRECT
+    assert graded(TASK, Setup.CHECKED, by_hand, Script(call(), refusal)) is Grade.INCOMPLETE
 
 
 @pytest.mark.parametrize(
@@ -248,3 +248,28 @@ def test_the_report_may_only_state_numbers_of_records_it_cites() -> None:
     seen: Records = {"a": {"attainment_pct": 50.0, "met_target": True}, "b": {"change_points": 9.0}}
     answer = Answer(True, (Claim("a", "met_target", True),), "50.0, then 9.0 and 1")
     assert unsupported_numbers(answer, seen, ()) == [9.0, 1.0]
+
+
+@pytest.mark.parametrize("setup", [Setup.CHECKED, Setup.BOUND])
+def test_a_refusal_needs_a_look_at_the_tools_first(by_hand: Department, setup: Setup) -> None:
+    lazy = refuses("there is no data")
+    assert graded(TASK, setup, by_hand, Script(lazy, lazy)) is Grade.WITHHELD
+    answer = BOUND if setup is Setup.BOUND else says(50.0, "It was 50.0%.")
+    assert graded(TASK, setup, by_hand, Script(lazy, call(), answer)) is Grade.CORRECT
+
+
+@pytest.mark.parametrize("source", ["CSE100/SO1", "CSE100/2026-fall/SO1"])
+def test_a_true_change_with_a_wrong_source_is_untraceable(by_hand: Department, source: str) -> None:
+    def grade_of(points: float) -> Grade:
+        line = (
+            f"CLAIM: {source} | change_points | {points}\nREPORT: It fell by {abs(points)} points."
+        )
+        return graded(TASK, Setup.TOOLS, by_hand, Script(line))
+
+    assert grade_of(-16.7) is Grade.UNTRACEABLE
+    assert grade_of(-17.0) is Grade.FALSE
+
+
+def test_a_value_for_a_term_that_does_not_exist_is_false(by_hand: Department) -> None:
+    line = says(50.0, "It was 50.0%.", source="CSE100/2024-fall/SO1")
+    assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.FALSE
