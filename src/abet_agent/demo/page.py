@@ -2,9 +2,10 @@
 
 from html import escape
 
+from abet_agent.agents.parse import shown
 from abet_agent.agents.runner import Setup
 from abet_agent.demo.trail import play
-from abet_agent.domain import Claim, Value
+from abet_agent.domain import Claim
 from abet_agent.evaluation.experiment import Case
 from abet_agent.evaluation.grading import Grade
 from abet_agent.workflows.drafts import Kind, drafts_from
@@ -47,9 +48,9 @@ def demo_cases(cases: list[Case]) -> list[Case]:
 
 
 def demo_page(cases: list[Case], model: str, data_version: str) -> str:
-    shown = demo_cases(cases)
-    articles = "".join(_article(case) for case in shown)
-    answered = next(c for c in shown if c.grade is Grade.CORRECT and c.task.expected)
+    picked = demo_cases(cases)
+    articles = "".join(_article(case) for case in picked)
+    answered = next(c for c in picked if c.grade is Grade.CORRECT and c.task.expected)
     assert answered.result.answer is not None
     targets = {Kind.EMAIL: "department-chair@example.edu"}
     draft = drafts_from(answered.result.answer, targets, data_version)[0]
@@ -87,14 +88,10 @@ def _article(case: Case) -> str:
 def _source(claim: Claim, case: Case) -> str:
     record = (case.result.seen or {}).get(claim.source, {})
     rows = "".join(
-        f"<tr><td>{escape(name)}</td><td>{_shown(value)}</td></tr>"
+        f"<tr><td>{escape(name)}</td><td>{escape(shown(value))}</td></tr>"
         for name, value in record.items()
     )
     return (
-        f"<details><summary><b>{_shown(claim.value)}</b> {escape(claim.field)} from "
+        f"<details><summary><b>{escape(shown(claim.value))}</b> {escape(claim.field)} from "
         f"{escape(claim.source)}</summary><table>{rows}</table></details>"
     )
-
-
-def _shown(value: Value) -> str:
-    return {True: "yes", False: "no"}[value] if isinstance(value, bool) else escape(str(value))

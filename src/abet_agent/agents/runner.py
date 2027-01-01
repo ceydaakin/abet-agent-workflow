@@ -5,9 +5,9 @@ import io
 from dataclasses import dataclass
 from enum import StrEnum
 
-from abet_agent.agents.check import problems
+from abet_agent.agents.check import bare_numbers, problems
 from abet_agent.agents.model import Ask, Message
-from abet_agent.agents.parse import final_answer, tool_calls
+from abet_agent.agents.parse import bound_answer, final_answer, tool_calls
 from abet_agent.agents.tools import TOOLS, Toolbox, as_text, enforce_contract, usable_records
 from abet_agent.domain import Answer, Department, Records, Task
 
@@ -21,6 +21,12 @@ class Setup(StrEnum):
     """Also: a tool result that cannot be used becomes an explicit failure."""
     CHECKED = "checked"
     """Also: the answer is compared with the tool results, and withheld if it does not match."""
+    BOUND = "bound"
+    """Instead: the model writes references, and code puts the numbers in."""
+
+
+GUARDED = (Setup.CHECKED, Setup.BOUND)
+"""Setups that hold an answer back after one failed correction."""
 
 
 @dataclass(frozen=True)
@@ -34,17 +40,22 @@ class Result:
     steps: int = 0
 
 
-FORMAT = """Finish with exactly these lines and nothing else:
-STATUS: ANSWERED or CANNOT_ANSWER
-CLAIM: source | field | value
+FIELDS = """Fields: attainment_pct (number), met_target (true or false), change_points (number, \
+last term minus first term), direction (up, down or same). The source of a change is written \
+ABC100/change/SO9."""
+REFUSE = """If a value you need is missing, failed, or from another data version, never estimate. \
+Reply only with:
+CANNOT_ANSWER: the reason in one sentence"""
+FORMAT = f"""Your final reply has one CLAIM line per value, then the report. For example:
+CLAIM: ABC100/2020-fall/SO9 | attainment_pct | 12.3
 REPORT: one or two sentences for the assessment report
-- Write one CLAIM line per value, for example: CLAIM: ABC100/2020-fall/SO9 | attainment_pct | 12.3
-- The source of a change is written ABC100/change/SO9.
-- Fields: attainment_pct (number), met_target (true or false), change_points (number, last term \
-minus first term), direction (up, down or same).
-- Every number in the report needs its own CLAIM line, copied exactly, with one decimal.
-- If a value you need is missing, failed, or from another data version, use CANNOT_ANSWER without \
-CLAIM lines, name the problem in the report and never estimate."""
+Copy every number of the report exactly, with one decimal, and claim it. {FIELDS}
+{REFUSE}"""
+BOUND_FORMAT = f"""Your final reply is one report of one or two sentences. Never type a number. \
+Write the source and field in square brackets, and the value is put there for you. For example:
+REPORT: Attainment of SO9 in ABC100 was [ABC100/2020-fall/SO9 attainment_pct]% in 2020-fall.
+{FIELDS}
+{REFUSE}"""
 RULES = (
     "You write course assessment notes for a university department. "
     "Attainment is the percentage of counted students at or above the pass mark of {pass_mark}% "
@@ -69,8 +80,9 @@ def run_task(task: Task, setup: Setup, department: Department, ask: Ask, max_ste
         content = f"{_grades(department)}\n\nQuestion: {task.question}"
         reply = ask([_message("system", rules + RAW_RULES + FORMAT), _message("user", content)], [])
         answer, error = _read_answer(reply)
-        return Result(answer, reasons=(error,) if error else (), steps=1)
-    system = _message("system", rules + TOOL_RULES + FORMAT)
+        return Result(answer, reasons=error, steps=1)
+    style = BOUND_FORMAT if setup is Setup.BOUND else FORMAT
+    system = _message("system", rules + TOOL_RULES + style)
     return _with_tools(
         task, setup, department, ask, [system, _message("user", task.question)], max_steps
     )
@@ -113,10 +125,12 @@ def _with_tools(
                 seen = {**seen, **usable_records(result)}
             messages = [*messages, turn, *(_message("tool", as_text(r)) for r in results)]
             continue
-        answer, error = _read_answer(reply)
-        if setup is not Setup.CHECKED:
-            return Result(answer, reasons=(error,) if error else (), seen=seen, steps=step)
-        found = problems(answer, seen, allowed) if answer else [error]
+        answer, error = _read_answer(reply, seen if setup is Setup.BOUND else None)
+        if setup not in GUARDED:
+            return Result(answer, reasons=error, seen=seen, steps=step)
+        found = [*error, *(problems(answer, seen, allowed) if answer else ())]
+        if setup is Setup.BOUND:
+            found += bare_numbers(reply, allowed)
         if not found:
             return Result(answer, seen=seen, steps=step)
         if corrected:
@@ -124,15 +138,16 @@ def _with_tools(
         corrected = True
         request = "Your answer was rejected: " + "; ".join(found) + ". Send a corrected answer."
         messages = [*messages, _message("assistant", reply), _message("user", request)]
-    withheld = setup is Setup.CHECKED
+    withheld = setup in GUARDED
     return Result(None, withheld, ("no answer within the step limit",), seen, max_steps)
 
 
-def _read_answer(reply: str) -> tuple[Answer | None, str]:
+def _read_answer(reply: str, seen: Records | None = None) -> tuple[Answer | None, tuple[str, ...]]:
+    """`seen` is given when the reply holds references instead of numbers."""
     try:
-        return final_answer(reply), ""
+        return (final_answer(reply) if seen is None else bound_answer(reply, seen)), ()
     except ValueError as error:
-        return None, str(error)
+        return None, (str(error),)
 
 
 def _message(role: str, content: str) -> Message:

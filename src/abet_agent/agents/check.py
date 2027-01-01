@@ -18,15 +18,29 @@ def problems(answer: Answer, seen: Records, allowed: tuple[float, ...]) -> list[
             found.append(f"{claim.source} {claim.field} was not returned by any tool")
         elif not same(claim.value, known):
             found.append(f"{claim.source} {claim.field} is {known}, not {claim.value}")
-    if answer.answered and not answer.claims:
-        found.append("an answer needs at least one claim")
-    found += [
-        f"the report states {number}, which is not in the claims"
-        for number in unclaimed_numbers(answer, allowed)
+    return found + [
+        f"the report states {number}, which is not in the records it cites"
+        for number in unsupported_numbers(answer, seen, allowed)
     ]
-    return found
 
 
-def unclaimed_numbers(answer: Answer, allowed: tuple[float, ...]) -> list[float]:
-    claimed = {abs(float(c.value)) for c in answer.claims if isinstance(c.value, float | int)}
-    return [n for n in numbers_in(answer.report) if n not in claimed | set(allowed)]
+def unsupported_numbers(
+    answer: Answer, records: Records, allowed: tuple[float, ...]
+) -> list[float]:
+    """Numbers of the report that no cited record holds.
+
+    A true number in a sentence about the wrong course still passes. `bound_answer` is the remedy.
+    """
+    cited = [value for claim in answer.claims for value in records.get(claim.source, {}).values()]
+    known = {abs(float(v)) for v in cited if isinstance(v, float | int) and type(v) is not bool}
+    return [n for n in numbers_in(answer.report) if n not in known | set(allowed)]
+
+
+def bare_numbers(report: str, allowed: tuple[float, ...]) -> list[str]:
+    """Numbers the model typed itself where only references are allowed."""
+    outside = " ".join(part.partition("]")[2] for part in ("]" + report).split("["))
+    return [
+        f"the report contains {number}; write [source field] instead"
+        for number in numbers_in(outside)
+        if number not in allowed
+    ]

@@ -12,8 +12,14 @@ LABELS = {
     Setup.TOOLS: "Calculator tools",
     Setup.CONTRACT: "+ tool contract",
     Setup.CHECKED: "+ answer check",
+    Setup.BOUND: "+ bound numbers",
 }
-STEPS = ((Setup.RAW, Setup.TOOLS), (Setup.TOOLS, Setup.CONTRACT), (Setup.CONTRACT, Setup.CHECKED))
+STEPS = (
+    (Setup.RAW, Setup.TOOLS),
+    (Setup.TOOLS, Setup.CONTRACT),
+    (Setup.CONTRACT, Setup.CHECKED),
+    (Setup.CHECKED, Setup.BOUND),
+)
 
 
 def format_results(cases_by_model: dict[str, list[Case]], config: EvaluationConfig) -> str:

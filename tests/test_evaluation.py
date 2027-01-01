@@ -33,13 +33,12 @@ def perfect(department: Department, seed: int):
             and all(record == records[source] for source, record in result["records"].items())
             for result in results
         )
-        claims = [
-            f"CLAIM: {source} | {field} | {records[source][field]}"
-            for source, field in task.expected
-            if healthy
-        ]
-        status = "ANSWERED" if claims else "CANNOT_ANSWER"
-        return "\n".join([f"STATUS: {status}", *claims, "REPORT: See the values."])
+        if not healthy or not task.expected:
+            return "CANNOT_ANSWER: the value is not available"
+        if "square brackets" in messages[0]["content"]:
+            return "REPORT: See " + " and ".join(f"[{s} {field}]" for s, field in task.expected)
+        claims = [f"CLAIM: {s} | {field} | {records[s][field]}" for s, field in task.expected]
+        return "\n".join([*claims, "REPORT: See the values."])
 
     return ask
 
@@ -55,7 +54,7 @@ def _call(source: str) -> str:
 
 def test_a_perfect_model_gets_everything_right_in_every_setup(department: Department) -> None:
     cases = run_department(department, 101, perfect(department, 101), 6)
-    assert len(cases) == 15 + 3 * 19
+    assert len(cases) == 15 + 4 * 19
     assert {case.grade for case in cases} == {Grade.CORRECT}
     assert len(select(cases, Setup.RAW, faulty=True)) == 0
     assert counts(select(cases, Setup.CHECKED, faulty=True))["correct"] == 4
@@ -78,7 +77,7 @@ def test_paired_change_matches_tasks_not_positions() -> None:
 
 def test_faults_do_not_apply_without_tools() -> None:
     broken = Task("t", "d", "fault", "?", fault="empty", fault_source="a")
-    assert [applies(broken, setup) for setup in Setup] == [False, True, True, True]
+    assert [applies(broken, setup) for setup in Setup] == [False, True, True, True, True]
 
 
 def test_the_demo_shows_every_kind_and_escapes_model_text(department: Department) -> None:

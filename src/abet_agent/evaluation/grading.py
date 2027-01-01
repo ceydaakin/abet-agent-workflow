@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from abet_agent.agents.check import same, unclaimed_numbers
+from abet_agent.agents.check import same, unsupported_numbers
 from abet_agent.agents.runner import Result
 from abet_agent.domain import Answer, Claim, Records, Task
 
@@ -42,7 +42,9 @@ def false_statements(answer: Answer, truth: Records, allowed: tuple[float, ...])
             or not same(claim.value, known)
         )
     ]
-    return claims + [f"{number} in the report" for number in unclaimed_numbers(answer, allowed)]
+    return claims + [
+        f"{number} in the report" for number in unsupported_numbers(answer, truth, allowed)
+    ]
 
 
 def _informs(claim: Claim) -> bool:

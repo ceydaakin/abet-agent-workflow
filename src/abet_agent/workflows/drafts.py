@@ -5,7 +5,8 @@ import json
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 
-from abet_agent.domain import Answer, Value
+from abet_agent.agents.parse import shown
+from abet_agent.domain import Answer
 
 
 class Kind(StrEnum):
@@ -32,10 +33,6 @@ def drafts_from(answer: Answer, targets: dict[Kind, str], data_version: str) -> 
     """Code writes the value table. Targets come from the caller, never from the model."""
     if not answer.answered:
         raise ValueError("an unanswered question cannot become a draft")
-    rows = "\n".join(f"- {c.source} {c.field}: {_shown(c.value)}" for c in answer.claims)
+    rows = "\n".join(f"- {c.source} {c.field}: {shown(c.value)}" for c in answer.claims)
     body = f"{answer.report}\n\nVerified values (data version {data_version}):\n{rows}\n"
     return [Draft(kind, target, body, data_version) for kind, target in targets.items()]
-
-
-def _shown(value: Value) -> str:
-    return {True: "yes", False: "no"}[value] if isinstance(value, bool) else str(value)

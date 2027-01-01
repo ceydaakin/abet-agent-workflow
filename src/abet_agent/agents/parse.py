@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from abet_agent.domain import Answer, Claim, Value
+from abet_agent.domain import Answer, Claim, Records, Value
 
 OPEN, CLOSE = "<tool_call>", "</tool_call>"
 
@@ -43,24 +43,66 @@ def _tag_call(block: str) -> ToolCall:
     return ToolCall(name, arguments)
 
 
-def final_answer(reply: str) -> Answer:
-    """Lines instead of JSON: small models lose a quote or a brace, and then a true answer is lost.
+REFUSAL = "CANNOT_ANSWER"
 
-    STATUS: ANSWERED
+
+def final_answer(reply: str) -> Answer:
+    """Lines instead of JSON: small models lose a quote or a brace, and a true answer with it.
+
     CLAIM: CSE210/2026-fall/SO2 | attainment_pct | 64.3
     REPORT: one or two sentences, up to the end of the reply
+
+    or CANNOT_ANSWER followed by the reason.
     """
+    refusal = _refusal(reply)
+    if refusal:
+        return refusal
     head, found, report = reply.partition("REPORT:")
-    lines = [line.strip() for line in head.splitlines() if line.strip()]
-    statuses = [
-        line.removeprefix("STATUS:").strip() for line in lines if line.startswith("STATUS:")
-    ]
-    if len(statuses) != 1 or statuses[0] not in ("ANSWERED", "CANNOT_ANSWER"):
-        raise ValueError("one line must be STATUS: ANSWERED or STATUS: CANNOT_ANSWER")
+    lines = [line.strip() for line in head.splitlines()]
+    claims = tuple(_claim(line) for line in lines if line.startswith("CLAIM:"))
     if not found or not report.strip():
         raise ValueError("the REPORT: line is missing")
-    claims = tuple(_claim(line) for line in lines if line.startswith("CLAIM:"))
-    return Answer(statuses[0] == "ANSWERED", claims, report.strip())
+    if not claims:
+        raise ValueError("an answer needs at least one CLAIM: line")
+    return Answer(True, claims, report.strip())
+
+
+def bound_answer(reply: str, seen: Records) -> Answer:
+    """The model writes [source field] where a number belongs, and code puts the value there.
+
+    This follows Proof-Carrying Numbers (arXiv 2509.06902): verification sits in the renderer.
+    """
+    refusal = _refusal(reply)
+    if refusal:
+        return refusal
+    _, found, report = reply.partition("REPORT:")
+    if not found or not report.strip():
+        raise ValueError("the REPORT: line is missing")
+    first, *parts = report.strip().split("[")
+    text, claims = [first], []
+    for part in parts:
+        reference, closed, rest = part.partition("]")
+        source, _, name = reference.strip().partition(" ")
+        value = seen.get(source, {}).get(name.strip())
+        if not closed or value is None:
+            raise ValueError(f"[{reference}] is not a value that a tool returned")
+        claims.append(Claim(source, name.strip(), value))
+        text += [shown(value), rest]
+    if not claims:
+        raise ValueError("the report refers to no value; write [source field] for every number")
+    return Answer(True, tuple(claims), "".join(text))
+
+
+def shown(value: Value) -> str:
+    return {True: "yes", False: "no"}[value] if isinstance(value, bool) else str(value)
+
+
+def _refusal(reply: str) -> Answer | None:
+    head, found, reason = reply.strip().partition(REFUSAL)
+    if not found or head.strip() not in ("", "REPORT:"):
+        return None
+    reason = reason.strip(" :.,\n").removeprefix("REPORT:").strip()
+    return Answer(False, (), reason or "no reason given")
 
 
 def _claim(line: str) -> Claim:

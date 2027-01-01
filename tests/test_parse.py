@@ -1,7 +1,13 @@
 import pytest
 
-from abet_agent.agents.parse import ToolCall, final_answer, numbers_in, tool_calls
-from abet_agent.domain import Claim
+from abet_agent.agents.parse import (
+    ToolCall,
+    bound_answer,
+    final_answer,
+    numbers_in,
+    tool_calls,
+)
+from abet_agent.domain import Answer, Claim
 
 CALL = ToolCall("get_outcome", {"course": "CSE1", "term": "2026-fall", "outcome": "SO2"})
 
@@ -41,7 +47,7 @@ def test_broken_tool_calls_are_errors(block: str) -> None:
 
 def test_final_answer() -> None:
     reply = (
-        "Here it is.\nSTATUS: ANSWERED\nCLAIM: a/b/c | attainment_pct | 64.3%\n"
+        "Here it is.\nCLAIM: a/b/c | attainment_pct | 64.3%\n"
         "CLAIM: a/b/c | met_target | True\nCLAIM: a/change/c | direction | up\n\n"
         "REPORT: It was 64.3%.\nIt rose."
     )
@@ -57,19 +63,59 @@ def test_final_answer() -> None:
 @pytest.mark.parametrize(
     "reply",
     [
+        "CANNOT_ANSWER: the tool failed.",
+        "CANNOT_ANSWER\nREPORT: the tool failed",
+        "REPORT: CANNOT_ANSWER the tool failed",
+    ],
+)
+def test_refusals(reply: str) -> None:
+    assert final_answer(reply) == bound_answer(reply, {}) == Answer(False, (), "the tool failed")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
         "The attainment was 64.3%.",
-        "STATUS: ANSWERED\nCLAIM: a | b | 1",
-        "STATUS: ANSWERED\nREPORT:  ",
-        "STATUS: MAYBE\nREPORT: x",
-        "STATUS: ANSWERED\nSTATUS: CANNOT_ANSWER\nREPORT: x",
-        "STATUS: ANSWERED\nCLAIM: a | 1\nREPORT: x",
-        "STATUS: ANSWERED\nCLAIM: a | b | \nREPORT: x",
-        "REPORT: x\nSTATUS: ANSWERED",
+        "REPORT: It was 64.3%.",
+        "CLAIM: a | b | 1",
+        "CLAIM: a | b | 1\nREPORT:  ",
+        "CLAIM: a | 1\nREPORT: x",
+        "CLAIM: a | b | \nREPORT: x",
+        "It was 64.3%, but CANNOT_ANSWER more.",
     ],
 )
 def test_unreadable_answers_are_errors(reply: str) -> None:
     with pytest.raises(ValueError):
         final_answer(reply)
+
+
+SEEN = {"a/b/c": {"attainment_pct": 64.3, "met_target": False}}
+
+
+def test_references_become_values() -> None:
+    reply = "REPORT: It was [a/b/c attainment_pct]%. Target met: [a/b/c met_target]."
+    answer = bound_answer(reply, SEEN)
+    assert answer.report == "It was 64.3%. Target met: no."
+    assert answer.claims == (
+        Claim("a/b/c", "attainment_pct", 64.3),
+        Claim("a/b/c", "met_target", False),
+    )
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        "It was [a/b/x attainment_pct].",
+        "It was [a/b/c change_points].",
+        "It was [a/b/c].",
+        "It was [a/b/c attainment_pct",
+        "It was fine.",
+        "",
+    ],
+)
+def test_references_to_nothing_are_errors(report: str) -> None:
+    with pytest.raises(ValueError):
+        bound_answer(f"REPORT: {report}", SEEN)
 
 
 def test_numbers_in_text() -> None:
