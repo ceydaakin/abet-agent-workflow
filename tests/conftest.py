@@ -6,7 +6,7 @@ from abet_agent.domain import Criterion, Department, Section
 
 @pytest.fixture
 def department() -> Department:
-    return generate("dev-1", 101, "2026.2", 70, 70)
+    return generate("dev-1", 101, "v2026.2", 70, 70)
 
 
 @pytest.fixture

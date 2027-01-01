@@ -1,5 +1,5 @@
 [data]
-version = "2026.2"
+version = "v2026.2"
 pass_mark = 70   # a student passes an outcome at 70% of its weighted points
 target = 70      # an outcome meets its target when 70% of counted students pass
 # Prompts are written on the dev departments only. The test departments are scored once.

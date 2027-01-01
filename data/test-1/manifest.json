@@ -1,9 +1,9 @@
 {
-  "version": "2026.2",
+  "version": "v2026.2",
   "synthetic": true,
   "seed": 11,
   "sha256": {
-    "department.json": "342a4746bb714fc7c31dbf8a2ff2e3219284a980c1cf8146571cf9dc4dd3cb42",
+    "department.json": "ca3fcdfb4a0ad980c0b76a4a1dae68520a1eb9ac06b562923c014982ab56625e",
     "scores.csv": "73ace2e2aec70c4ee0e5539a72345db5e7af7d8aaa22b0d9aa19bfeebb39be2c"
   }
 }

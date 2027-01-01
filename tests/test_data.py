@@ -28,8 +28,8 @@ def test_round_trip(department: Department, tmp_path: Path) -> None:
 
 
 def test_same_seed_same_data_and_another_seed_other_data(department: Department) -> None:
-    assert generate("dev-1", 101, "2026.2", 70, 70) == department
-    assert generate("dev-1", 102, "2026.2", 70, 70) != department
+    assert generate("dev-1", 101, "v2026.2", 70, 70) == department
+    assert generate("dev-1", 102, "v2026.2", 70, 70) != department
 
 
 def test_a_changed_file_is_refused(department: Department, tmp_path: Path) -> None:
@@ -68,6 +68,6 @@ def test_data_and_manifest_must_name_the_same_version(
     department: Department, tmp_path: Path
 ) -> None:
     write_department(department, 101, tmp_path)
-    rewrite(tmp_path, "department.json", "2026.2", "2026.3", fix_manifest=True)
+    rewrite(tmp_path, "department.json", "v2026.2", "v2026.3", fix_manifest=True)
     with pytest.raises(ValueError, match="different versions"):
         read_department(tmp_path)

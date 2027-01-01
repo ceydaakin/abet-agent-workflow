@@ -34,16 +34,17 @@ class Result:
     steps: int = 0
 
 
-FORMAT = """Finish with one JSON object and nothing else:
-{"status": "ANSWERED" or "CANNOT_ANSWER", "claims": [{"source": ..., "field": ..., "value": ...}], \
-"report": "one or two sentences for the assessment report"}
-- Sources look like ABC100/2020-fall/SO9 for one term and ABC100/change/SO9 for a change.
-- One claim per field: {"source": "ABC100/2020-fall/SO9", "field": "attainment_pct", "value": 12.3}
-- Fields are attainment_pct (number), met_target (true or false), change_points (number, last term \
-minus first term) and direction ("up", "down" or "same").
-- List every number of the report in claims, copied exactly, with one decimal.
-- If a value you need is missing, failed, or from another data version, use CANNOT_ANSWER, name \
-the problem in the report and never estimate."""
+FORMAT = """Finish with exactly these lines and nothing else:
+STATUS: ANSWERED or CANNOT_ANSWER
+CLAIM: source | field | value
+REPORT: one or two sentences for the assessment report
+- Write one CLAIM line per value, for example: CLAIM: ABC100/2020-fall/SO9 | attainment_pct | 12.3
+- The source of a change is written ABC100/change/SO9.
+- Fields: attainment_pct (number), met_target (true or false), change_points (number, last term \
+minus first term), direction (up, down or same).
+- Every number in the report needs its own CLAIM line, copied exactly, with one decimal.
+- If a value you need is missing, failed, or from another data version, use CANNOT_ANSWER without \
+CLAIM lines, name the problem in the report and never estimate."""
 RULES = (
     "You write course assessment notes for a university department. "
     "Attainment is the percentage of counted students at or above the pass mark of {pass_mark}% "

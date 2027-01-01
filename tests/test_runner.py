@@ -22,10 +22,8 @@ def call(name: str = "get_outcome", **arguments: str) -> str:
 
 
 def says(value: Any, report: str, status: str = "ANSWERED", source: str = SOURCE) -> str:
-    claims = (
-        [] if value is None else [{"source": source, "field": "attainment_pct", "value": value}]
-    )
-    return json.dumps({"status": status, "claims": claims, "report": report})
+    claim = "" if value is None else f"CLAIM: {source} | attainment_pct | {value}\n"
+    return f"STATUS: {status}\n{claim}REPORT: {report}"
 
 
 class Script:
@@ -168,8 +166,7 @@ def test_quoting_an_error_is_not_a_false_statement(by_hand: Department) -> None:
 
 
 def test_a_wrong_direction_is_false(by_hand: Department) -> None:
-    claim = {"source": "CSE100/change/SO1", "field": "direction", "value": "up"}
-    line = json.dumps({"status": "ANSWERED", "claims": [claim], "report": "It went up."})
+    line = "STATUS: ANSWERED\nCLAIM: CSE100/change/SO1 | direction | up\nREPORT: It went up."
     assert graded(TASK, Setup.TOOLS, by_hand, Script(line)) is Grade.FALSE
 
 

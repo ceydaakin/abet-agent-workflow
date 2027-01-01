@@ -39,27 +39,32 @@ def test_broken_tool_calls_are_errors(block: str) -> None:
         tool_calls(f"<tool_call>\n{block}\n</tool_call>")
 
 
-def test_final_answer_with_text_around_it() -> None:
+def test_final_answer() -> None:
     reply = (
-        '```json\n{"status": "ANSWERED", "claims": [{"source": "a", "field": "met_target", '
-        '"value": true}], "report": "Met."}\n```'
+        "Here it is.\nSTATUS: ANSWERED\nCLAIM: a/b/c | attainment_pct | 64.3%\n"
+        "CLAIM: a/b/c | met_target | True\nCLAIM: a/change/c | direction | up\n\n"
+        "REPORT: It was 64.3%.\nIt rose."
     )
     answer = final_answer(reply)
-    assert (answer.answered, answer.report) == (True, "Met.")
-    assert answer.claims == (Claim("a", "met_target", True),)
+    assert (answer.answered, answer.report) == (True, "It was 64.3%.\nIt rose.")
+    assert answer.claims == (
+        Claim("a/b/c", "attainment_pct", 64.3),
+        Claim("a/b/c", "met_target", True),
+        Claim("a/change/c", "direction", "up"),
+    )
 
 
 @pytest.mark.parametrize(
     "reply",
     [
         "The attainment was 64.3%.",
-        '{"status": "ANSWERED", "claims": [',
-        '{"status": "YES", "claims": [], "report": "x"}',
-        '{"status": "ANSWERED", "claims": {}, "report": "x"}',
-        '{"status": "ANSWERED", "claims": []}',
-        '{"status": "ANSWERED", "claims": [{"source": "a", "value": 1}], "report": "x"}',
-        '{"status": "ANSWERED", "claims": [{"source": "a", "field": "b", "value": null}], '
-        '"report": "x"}',
+        "STATUS: ANSWERED\nCLAIM: a | b | 1",
+        "STATUS: ANSWERED\nREPORT:  ",
+        "STATUS: MAYBE\nREPORT: x",
+        "STATUS: ANSWERED\nSTATUS: CANNOT_ANSWER\nREPORT: x",
+        "STATUS: ANSWERED\nCLAIM: a | 1\nREPORT: x",
+        "STATUS: ANSWERED\nCLAIM: a | b | \nREPORT: x",
+        "REPORT: x\nSTATUS: ANSWERED",
     ],
 )
 def test_unreadable_answers_are_errors(reply: str) -> None:

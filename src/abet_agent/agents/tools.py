@@ -11,7 +11,7 @@ from abet_agent.ingestion.calculator import (
     outcome_source,
 )
 
-OLD_VERSION = "2024.1"
+OLD_VERSION = "v2024.1"
 FAULTS = ("error", "empty", "malformed", "stale")
 
 

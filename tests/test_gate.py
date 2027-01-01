@@ -12,10 +12,10 @@ from abet_agent.workflows.gate import Gate, Refused
 from abet_agent.workflows.ledger import Event, Ledger
 
 NOON = datetime(2027, 1, 1, 12, tzinfo=UTC)
-DRAFT = Draft(Kind.EMAIL, "chair@example.edu", "SO2 attainment was 64.3%.", "2026.2")
+DRAFT = Draft(Kind.EMAIL, "chair@example.edu", "SO2 attainment was 64.3%.", "v2026.2")
 
 
-def gate(folder: Path, now: datetime = NOON, version: str = "2026.2") -> Gate:
+def gate(folder: Path, now: datetime = NOON, version: str = "v2026.2") -> Gate:
     people = frozenset({"coordinator"})
     return Gate(Ledger(folder / "ledger.jsonl"), folder / "outbox", people, version, lambda: now)
 
@@ -54,7 +54,7 @@ def test_a_second_approval_does_not_allow_a_second_release(tmp_path: Path) -> No
         replace(DRAFT, target="everyone@example.edu"),
         replace(DRAFT, body="SO2 attainment was 94.3%."),
         replace(DRAFT, kind=Kind.FORM),
-        replace(DRAFT, data_version="2026.3"),
+        replace(DRAFT, data_version="v2026.3"),
     ],
 )
 def test_an_approval_does_not_cover_a_changed_draft(tmp_path: Path, changed: Draft) -> None:
@@ -90,8 +90,8 @@ def test_expired_and_outdated_approvals_are_refused(tmp_path: Path) -> None:
     approved(tmp_path)
     with pytest.raises(Refused, match="expired"):
         gate(tmp_path, NOON + timedelta(hours=24, seconds=1)).release(DRAFT)
-    with pytest.raises(Refused, match="now version 2026.3"):
-        gate(tmp_path, version="2026.3").release(DRAFT)
+    with pytest.raises(Refused, match="now version v2026.3"):
+        gate(tmp_path, version="v2026.3").release(DRAFT)
     assert gate(tmp_path, NOON + timedelta(hours=24)).release(DRAFT).exists()
 
 
@@ -155,12 +155,12 @@ def test_code_writes_the_values_and_an_unanswered_question_has_no_draft() -> Non
         Claim("CSE1/2026-fall/SO2", "met_target", False),
     )
     targets = {Kind.REPORT: "course file", Kind.EMAIL: "chair@example.edu"}
-    drafts = drafts_from(Answer(True, claims, "SO2 missed its target."), targets, "2026.2")
+    drafts = drafts_from(Answer(True, claims, "SO2 missed its target."), targets, "v2026.2")
     assert [(d.kind, d.target) for d in drafts] == list(targets.items())
     assert "- CSE1/2026-fall/SO2 attainment_pct: 64.3\n" in drafts[0].body
     assert "met_target: no" in drafts[0].body
     with pytest.raises(ValueError):
-        drafts_from(Answer(False, (), "No data."), targets, "2026.2")
+        drafts_from(Answer(False, (), "No data."), targets, "v2026.2")
 
 
 def test_a_release_waits_for_whoever_holds_the_ledger(tmp_path: Path) -> None:

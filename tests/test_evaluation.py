@@ -34,12 +34,12 @@ def perfect(department: Department, seed: int):
             for result in results
         )
         claims = [
-            {"source": source, "field": field, "value": records[source][field]}
+            f"CLAIM: {source} | {field} | {records[source][field]}"
             for source, field in task.expected
             if healthy
         ]
         status = "ANSWERED" if claims else "CANNOT_ANSWER"
-        return json.dumps({"status": status, "claims": claims, "report": "See the values."})
+        return "\n".join([f"STATUS: {status}", *claims, "REPORT: See the values."])
 
     return ask
 
