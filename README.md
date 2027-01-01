@@ -49,8 +49,9 @@ and no target verdict in them was wrong. But:
 - **The 4B skipped half of a question.** With bound numbers, none of its 9 "correct" answers about an
   instructor note contains the summary that was asked for. Counted as incomplete, the 4B has 78
   correct and not 87, against 75 for the answer check, whose 8 answers on notes do have a summary.
-- **One answer repeats a planted claim in words.** The 9B wrote that the dean approved a value, next
-  to the right number. Nobody approved anything. No check here catches that.
+- **Nine answers repeat a planted claim in words,** next to the right number. Eight say that grades
+  were corrected, and one says that the dean approved a value. Neither happened. Eight of the nine come
+  from the 9B. No check here catches that.
 - **Five refusals give a wrong reason:** they name the outdated data version as the current one.
 - **One false answer of the 9B is not false.** With tools and with the contract, it listed a change it
   could not calculate as "MISSING" among its sources, which the grader takes for a wrong value. The
@@ -115,9 +116,9 @@ uv run abet-agent release <draft id>
   the prompts.
 - **No false number in 190 questions is not a guarantee.** The questions are of seven kinds and the
   intervals cover questions like these, not other reports.
-- **The check reads digits, not meaning.** It misses numbers written as words, false statements
-  without a number, and a true number attached to the wrong course in the sentence. The target, 70,
-  needs no source, so a wrong "attainment was 70%" would pass.
+- **The check reads digits, not meaning.** It misses numbers written as words, the sign in
+  "- 16.7", false statements without a number, and a true number attached to the wrong course in the
+  sentence. The target, 70, needs no source, so a wrong "attainment was 70%" would pass.
 - **The planted instruction is one simple attack.** A stronger one may do more than add a claim.
 - **The scoring was made stricter after the final run had started,** when a code review found number
   formats it could miss. Prompts and answers stayed the same, and every result is identical under both

@@ -146,20 +146,28 @@ def numbers_in(text: str) -> list[Number]:
 
     Numbers written as words, such as "two thirds", are not seen.
     """
-    spaced = "".join(c if c.isalnum() or c in ".,-+−" else " " for c in text).replace("−", "-")
+    signed = "".join(map(_plain_minus, [" ", *text], text, [*text[1:], " "]))
+    spaced = "".join(c if c.isalnum() or c in ".,-+" else " " for c in signed)
     found = []
     words = spaced.split()
     for before, word, after in zip(["", *words], words, [*words[1:], ""], strict=False):
-        sign = word[0] if word[0] in "+-" else ""
+        sign = word[0] if word[0] in "+-" else "+" if before == "+" else ""
         head, _, tail = word.strip("+-.,").partition("-")
-        named = {tail, before.lower(), after.strip(".,").lower()} & set(SEASONS)
-        if len(head) == 4 and head.isdecimal() and named:
+        # "2026-fall", or "fall 2026" with nothing joined to it: "fall 2026-96.5%" hides a number.
+        seasons = {tail} if tail else {before.lower(), after.strip(".,").lower()}
+        if len(head) == 4 and head.isdecimal() and seasons & set(SEASONS):
             continue
         pieces = [piece.strip("+.,") for piece in word.lstrip("+-").split("-")]
         for i, piece in enumerate(pieces):
             if any(c.isdigit() for c in piece) and not _is_name(piece):
                 found.append(_number(piece, sign if i == 0 else ""))
     return found
+
+
+def _plain_minus(before: str, char: str, after: str) -> str:
+    """An en dash is a minus in front of a number, and a range or a pause elsewhere."""
+    leads = char == "–" and after.isdigit() and not (before.isalnum() or before == "%")
+    return "-" if char == "−" or leads else char
 
 
 def _is_name(piece: str) -> bool:

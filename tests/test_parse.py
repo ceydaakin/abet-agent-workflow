@@ -174,3 +174,28 @@ def test_an_explicit_sign_must_agree() -> None:
     (plain,), (plus,), (minus,) = map(numbers_in, ("16.7", "+16.7", "−16.7"))
     assert plain.among({-16.7}) and minus.among({-16.7})
     assert not plus.among({-16.7}) and not minus.among({16.7})
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["in Fall 2026-96.5%", "2026-96.5 fall", "2026-fall-96.5%", "fall 2026–96.5%", "2026-27 fall"],
+)
+def test_a_number_joined_to_a_term_still_counts(text: str) -> None:
+    assert any(not number.among({50.0}) for number in numbers_in(text))
+
+
+@pytest.mark.parametrize("text", ["in Fall 2026.", "2026 fall", "(2026-fall)", "Fall – 2026"])
+def test_a_term_is_not_a_number(text: str) -> None:
+    assert numbers_in(text) == []
+
+
+@pytest.mark.parametrize("text", ["a change of –16.7", "(–16.7)", "–16.7"])
+def test_a_leading_en_dash_is_a_minus(text: str) -> None:
+    (number,) = numbers_in(text)
+    assert number.among({-16.7}) and not number.among({16.7})
+
+
+def test_a_detached_plus_is_a_sign_but_a_detached_dash_is_punctuation() -> None:
+    (plus,), (dash,) = map(numbers_in, ("a change of + 16.7", "SO2 - 16.7%"))
+    assert plus.among({16.7}) and not plus.among({-16.7})
+    assert dash.among({16.7})
