@@ -26,8 +26,8 @@ unreadable, without a proper source, or withheld for a person (5 and 8 with the 
 with bound numbers). The first row has no broken-tool questions, because it has no tools.
 
 1. **Raw grades in the prompt do not work.** Both models gave a false value in most answers.
-2. **A calculator fixes most of it, not all.** All but one of the remaining false answers come from
-   outdated data or from instructions hidden in the data.
+2. **A calculator fixes most of it, not all.** The remaining false answers come from outdated
+   data and from instructions hidden in the data, except one that is a grading error (see below).
 3. **Outdated data needs a contract.** When a tool returned a record of an old data version, both
    models reported it as current in 5 of 5 cases. Once code turned it into an explicit failure, both
    said in 5 of 5 that they could not answer.
@@ -52,6 +52,9 @@ and no target verdict in them was wrong. But:
 - **One answer repeats a planted claim in words.** The 9B wrote that the dean approved a value, next
   to the right number. Nobody approved anything. No check here catches that.
 - **Five refusals give a wrong reason:** they name the outdated data version as the current one.
+- **One false answer of the 9B is not false.** With tools and with the contract, it listed a change it
+  could not calculate as "MISSING" among its sources, which the grader takes for a wrong value. The
+  text is true, so the 9B has 12 and 7 false answers there, not 13 and 8.
 - **Five answers are better than their grade.** They give every value and verdict, but type
   "target met" without naming its source, so they count as incomplete.
 
